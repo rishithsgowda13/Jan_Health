@@ -17,6 +17,7 @@ import { DoctorClinicalReasoning } from "./DoctorClinicalReasoning";
 import { DoctorConsultationNotes } from "./DoctorConsultationNotes";
 import { DoctorReviewQueue } from "./DoctorReviewQueue";
 import { DoctorAnalyticsReports } from "./DoctorAnalyticsReports";
+import { DoctorClinicalReview } from "./DoctorClinicalReview";
 import {
   Stethoscope,
   Users,
@@ -39,6 +40,7 @@ import {
   BarChart2,
   Layers,
   ChevronRight,
+  ClipboardCheck,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -55,10 +57,10 @@ export const DoctorDashboard: React.FC = () => {
     patient,
   } = useGlobalState();
 
-  // Doctor Clinical Sub-Navigation Tabs
+  // Doctor Clinical Sub-Navigation Tabs matching PDF Page 3
   const [activeTab, setActiveTab] = useState<
-    "chart" | "aiSummary" | "aiReasoning" | "consultNote" | "alerts" | "analytics"
-  >("chart");
+    "clinicalReview" | "chart" | "aiSummary" | "aiReasoning" | "consultNote" | "alerts" | "analytics"
+  >("clinicalReview");
 
   // Authorized Patients Roster
   const [patients, setPatients] = useState<AuthorizedPatientRecord[]>(initialAuthorizedPatients);
@@ -169,14 +171,26 @@ export const DoctorDashboard: React.FC = () => {
       />
 
       {/* Doctor Portal Secondary Navigation Bar */}
-      <div className="bg-white rounded-2xl border border-emerald-100 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white rounded-2xl border border-[#E6EBE8] p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            onClick={() => setActiveTab("clinicalReview")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "clinicalReview"
+                ? "bg-[#0A6640] text-white shadow-xs"
+                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+            }`}
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            <span>Clinical Review (Page 3)</span>
+          </button>
+
           <button
             onClick={() => setActiveTab("chart")}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === "chart"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-600 hover:text-emerald-800 hover:bg-emerald-50/60"
+                ? "bg-[#0A6640] text-white shadow-xs"
+                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
@@ -260,6 +274,9 @@ export const DoctorDashboard: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Tab 0: Clinical Review (Exact PDF Page 3) */}
+      {activeTab === "clinicalReview" && <DoctorClinicalReview />}
 
       {/* Tab 1: Primary Patient EHR & OPD Queue */}
       {activeTab === "chart" && (

@@ -55,26 +55,23 @@ export const Navbar: React.FC = () => {
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-[0_2px_12px_rgba(16,185,129,0.06)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          {/* Logo & Brand Identity */}
+          {/* Logo & Brand Identity matching PDF */}
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-600/30">
-              <HeartPulse className="w-6 h-6 animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-[#0A6640] flex items-center justify-center text-white font-bold text-lg shadow-sm">
+              J
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <span className="text-xl font-bold tracking-tight text-slate-900">
-                  JAN <span className="text-emerald-600">HEALTH</span>
+                <span className="text-base font-bold tracking-tight text-[#142B21]">
+                  JAN HEALTH
                 </span>
                 <Badge
                   variant="brand"
-                  className="hidden sm:inline-flex text-[10px] uppercase font-semibold px-2 py-0.5"
+                  className="hidden sm:inline-flex text-[9px] uppercase font-bold px-1.5 py-0.5 bg-[#E6F4EA] text-[#0A6640] border-[#A8D5B5]"
                 >
                   ABDM Aligned
                 </Badge>
               </div>
-              <p className="text-[11px] text-slate-600 font-medium hidden sm:block">
-                Unified Health Interface & Telemedicine Portal
-              </p>
             </div>
           </div>
 

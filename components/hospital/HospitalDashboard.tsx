@@ -22,12 +22,14 @@ import {
   X,
   ExternalLink,
 } from "lucide-react";
+import { PlatformOperationsAdmin } from "./PlatformOperationsAdmin";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export const HospitalDashboard: React.FC = () => {
   const { hospital, adjustBedCount, verifyEkyc } = useGlobalState();
+  const [activeTab, setActiveTab] = useState<"operations" | "beds">("operations");
   const [showNewCitizenModal, setShowNewCitizenModal] = useState(false);
   const [newCitizenName, setNewCitizenName] = useState("");
   const [newCitizenMobile, setNewCitizenMobile] = useState("");
@@ -95,9 +97,44 @@ export const HospitalDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-emerald-100 bg-white">
+      {/* Hospital Sub-Navigation Bar matching PDF Page 4 */}
+      <div className="bg-white rounded-2xl border border-[#E6EBE8] p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            onClick={() => setActiveTab("operations")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "operations"
+                ? "bg-[#0A6640] text-white shadow-xs"
+                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>Platform Operations (Page 4)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("beds")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "beds"
+                ? "bg-[#0A6640] text-white shadow-xs"
+                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Bed Occupancy & Emergency Fleet</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Platform Operations (Exact PDF Page 4) */}
+      {activeTab === "operations" && <PlatformOperationsAdmin />}
+
+      {/* Tab 2: Hospital Beds & Emergency Resources */}
+      {activeTab === "beds" && (
+        <div className="space-y-6">
+          {/* KPI Stats Grid */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="border-emerald-100 bg-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500">OPD Footfall Today</span>
@@ -393,7 +430,7 @@ export const HospitalDashboard: React.FC = () => {
             </CardContent>
           </Card>
         </div>
-      </div>
+      )}
 
       {/* Modal: Assisted eKYC Walk-in Desk */}
       {showNewCitizenModal && (
