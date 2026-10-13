@@ -35,8 +35,8 @@ export const HospitalDashboard: React.FC = () => {
   const [newCitizenMobile, setNewCitizenMobile] = useState("");
   const [newCitizenAadhaar, setNewCitizenAadhaar] = useState("");
 
-  const totalBeds = hospital.beds.reduce((acc, b) => acc + b.total, 0);
-  const occupiedBeds = hospital.beds.reduce((acc, b) => acc + b.occupied, 0);
+  const totalBeds = hospital.beds.reduce((acc: number, b: { total: number }) => acc + b.total, 0);
+  const occupiedBeds = hospital.beds.reduce((acc: number, b: { occupied: number }) => acc + b.occupied, 0);
   const occupancyPercentage = Math.round((occupiedBeds / totalBeds) * 100);
 
   const handleRegisterCitizen = (e: React.FormEvent) => {
@@ -194,7 +194,7 @@ export const HospitalDashboard: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {hospital.beds.map((ward) => {
+          {hospital.beds.map((ward: any) => {
             const pct = Math.round((ward.occupied / ward.total) * 100);
             const isCritical = pct >= 90;
 
@@ -294,7 +294,7 @@ export const HospitalDashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-emerald-50">
-                  {hospital.pendingEkyc.map((item) => (
+                  {hospital.pendingEkyc.map((item: any) => (
                     <tr key={item.id} className="hover:bg-emerald-50/30">
                       <td className="p-3.5 font-bold text-slate-900">{item.applicantName}</td>
                       <td className="p-3.5 font-mono text-slate-600">{item.aadhaarSuffix}</td>
@@ -352,7 +352,7 @@ export const HospitalDashboard: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            {hospital.breakGlassAlerts.map((bg) => (
+            {hospital.breakGlassAlerts.map((bg: any) => (
               <div
                 key={bg.id}
                 className="p-4 bg-white rounded-xl border border-rose-200 shadow-sm text-xs space-y-2"
@@ -430,7 +430,9 @@ export const HospitalDashboard: React.FC = () => {
             </CardContent>
           </Card>
         </div>
-      )}
+      </div>
+    </div>
+  )}
 
       {/* Modal: Assisted eKYC Walk-in Desk */}
       {showNewCitizenModal && (

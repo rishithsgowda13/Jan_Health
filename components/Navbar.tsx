@@ -163,7 +163,7 @@ export const Navbar: React.FC = () => {
                         No unread notifications
                       </p>
                     ) : (
-                      notifications.map((n) => (
+                      notifications.map((n: any) => (
                         <div key={n.id} className="py-2.5 flex items-start space-x-2.5">
                           <div className="mt-0.5">
                             {n.type === "alert" ? (
