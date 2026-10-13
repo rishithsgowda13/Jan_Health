@@ -84,11 +84,11 @@ export const DoctorDashboard: React.FC = () => {
   const [rxInstructions, setRxInstructions] = useState<string>("Take after breakfast. Avoid grapefruit juice.");
   const [rxNotes, setRxNotes] = useState<string>("Recheck BP in 2 weeks. Follow low sodium DASH diet.");
 
-  const unreviewedAlertsCount = reviewAlerts.filter((a) => !a.isReviewed).length;
+  const unreviewedAlertsCount = reviewAlerts.filter((a: DoctorReviewAlert) => !a.isReviewed).length;
 
   const handleReviewAlert = (id: string, action: string) => {
-    setReviewAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, isReviewed: true, actionTaken: action } : a))
+    setReviewAlerts((prev: DoctorReviewAlert[]) =>
+      prev.map((a: DoctorReviewAlert) => (a.id === id ? { ...a, isReviewed: true, actionTaken: action } : a))
     );
   };
 
@@ -103,7 +103,7 @@ export const DoctorDashboard: React.FC = () => {
       details: `Dispatched electronic consent artifact to ${abhaOrName} via National Health Gateway.`,
       scope: "OPD Evaluation",
     };
-    setAuditLogs((prev) => [newLog, ...prev]);
+    setAuditLogs((prev: ClinicalAuditLog[]) => [newLog, ...prev]);
     alert(`ABDM consent artifact dispatched to ${abhaOrName}.`);
   };
 
@@ -118,7 +118,7 @@ export const DoctorDashboard: React.FC = () => {
       details: "Approved SOAP note saved to permanent longitudinal EHR repository.",
       scope: "Clinical Record",
     };
-    setAuditLogs((prev) => [newLog, ...prev]);
+    setAuditLogs((prev: ClinicalAuditLog[]) => [newLog, ...prev]);
   };
 
   const handleCreatePrescription = (e: React.FormEvent<HTMLFormElement>) => {
@@ -154,7 +154,7 @@ export const DoctorDashboard: React.FC = () => {
       details: `Justification logged: ${breakGlassReason}. Audit stream transmitted to Hospital Ethics Committee.`,
       scope: "Emergency Resuscitation",
     };
-    setAuditLogs((prev) => [newLog, ...prev]);
+    setAuditLogs((prev: ClinicalAuditLog[]) => [newLog, ...prev]);
     setShowBreakGlassModal(false);
   };
 
@@ -164,7 +164,7 @@ export const DoctorDashboard: React.FC = () => {
       <DoctorWorkspaceHeader
         patients={patients}
         activePatient={activeAuthorizedPatient}
-        onSelectPatient={(p) => setActiveAuthorizedPatient(p)}
+        onSelectPatient={(p: AuthorizedPatientRecord) => setActiveAuthorizedPatient(p)}
         onRequestAccess={handleRequestAccess}
       />
 
@@ -277,7 +277,7 @@ export const DoctorDashboard: React.FC = () => {
             </div>
 
             <div className="space-y-2.5">
-              {doctorQueue.map((item) => {
+              {doctorQueue.map((item: any) => {
                 const isSelected = activeAuthorizedPatient.id === item.patientId;
                 const isEmergency = item.triagePriority === "Emergency";
                 const isPriority = item.triagePriority === "Priority";
@@ -286,7 +286,7 @@ export const DoctorDashboard: React.FC = () => {
                   <div
                     key={item.id}
                     onClick={() => {
-                      const matched = patients.find((p) => p.id === item.patientId);
+                      const matched = patients.find((p: AuthorizedPatientRecord) => p.id === item.patientId);
                       if (matched) setActiveAuthorizedPatient(matched);
                     }}
                     className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
@@ -558,7 +558,7 @@ export const DoctorDashboard: React.FC = () => {
       {activeTab === "aiSummary" && (
         <DoctorClinicalSummary
           patient={activeAuthorizedPatient}
-          onSaveToEhr={(txt) => handleSaveConsultNote({
+          onSaveToEhr={(txt: string) => handleSaveConsultNote({
             id: `note-${Date.now()}`,
             patientId: activeAuthorizedPatient.id,
             patientName: activeAuthorizedPatient.name,
@@ -594,8 +594,8 @@ export const DoctorDashboard: React.FC = () => {
         <DoctorReviewQueue
           alerts={reviewAlerts}
           onReviewAlert={handleReviewAlert}
-          onOpenPatientRecord={(pid) => {
-            const p = patients.find((x) => x.id === pid);
+          onOpenPatientRecord={(pid: string) => {
+            const p = patients.find((x: AuthorizedPatientRecord) => x.id === pid);
             if (p) setActiveAuthorizedPatient(p);
             setActiveTab("chart");
           }}
