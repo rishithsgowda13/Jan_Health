@@ -26,7 +26,7 @@ export const DoctorClinicalSummary: React.FC<{
   const [isEditing, setIsEditing] = useState(false);
   const [isApproved, setIsApproved] = useState(false);
   const [summaryText, setSummaryText] = useState(
-    `34-year-old male with Grade 1 essential hypertension on Telmisartan 40mg daily presenting for routine follow-up. Longitudinal records over 2020-2023 reflect well-controlled hemodynamics (current BP 116/66 mmHg, HR 72 bpm). Recent Dec 26, 2024 Comprehensive Metabolic Panel reveals mild hyperkalemia (Potassium 5.7 mmol/L vs normal 3.4-5.1) and elevated Serum Creatinine (1.60 mg/dL vs baseline 0.95 mg/dL in 2020). Liver function enzymes (AST 27 U/L, ALT 23 U/L) and lipid panel (Total Cholesterol 178 mg/dL, HDL 52 mg/dL) remain stable. Patient has documented severe anaphylactoid allergy to Penicillin, Peanuts, and Sulfa drugs.`
+    `21-year-old male Rishith S Gowda (ABHA: 91-5366-3824-6028) presenting for routine health and biomarker surveillance. Longitudinal records reflect well-controlled hemodynamics (current BP 116/66 mmHg, HR 72 bpm). Recent Dec 26, 2024 Comprehensive Metabolic Panel reveals mild hyperkalemia (Potassium 5.7 mmol/L vs normal 3.4-5.1) and Serum Creatinine (1.60 mg/dL). Liver function enzymes (AST 27 U/L, ALT 23 U/L) and lipid panel (Total Cholesterol 178 mg/dL, HDL 52 mg/dL) remain optimal. Documented severe allergy to Penicillin and Sulfa drugs.`
   );
   const [clinicalQuestion, setClinicalQuestion] = useState("");
   const [aiRegenerating, setAiRegenerating] = useState(false);
@@ -37,11 +37,11 @@ export const DoctorClinicalSummary: React.FC<{
       setAiRegenerating(false);
       if (clinicalQuestion.toLowerCase().includes("kidney") || clinicalQuestion.toLowerCase().includes("potassium")) {
         setSummaryText(
-          `FOCUSED RENAL & ELECTROLYTE SUMMARY: Patient Arjun Verma (34M) has experienced a 4-year creatinine increase from 0.95 mg/dL (2020) to 1.60 mg/dL (Dec 2024), accompanied by serum potassium elevation to 5.7 mmol/L. Concomitant Telmisartan 40mg usage may be contributing to reduced renal potassium clearance. Recommend repeating BMP in 14 days, verifying hydration status, and assessing estimated GFR prior to altering ARB dosing.`
+          `FOCUSED RENAL & ELECTROLYTE SUMMARY: Patient Rishith S Gowda (21M, ABHA: 91-5366-3824-6028) has experienced creatinine measurement of 1.60 mg/dL accompanied by serum potassium at 5.7 mmol/L. Recommend repeating BMP in 14 days, verifying hydration status, and assessing estimated GFR.`
         );
       } else {
         setSummaryText(
-          `REFINED CLINICAL OVERVIEW: 34-year-old male evaluated for routine cardiovascular and renal surveillance. Blood pressure well-controlled at 116/66 mmHg. Identified high-value findings: Potassium 5.7 mmol/L (Source: Sunrise Haven CMP, p.1), Creatinine 1.60 mg/dL (Source: Sunrise Haven CMP, p.2). No hepatic or cardiac enzyme elevation observed. Severe penicillin/sulfa allergies documented.`
+          `REFINED CLINICAL OVERVIEW: 21-year-old male Rishith S Gowda (ABHA: 91-5366-3824-6028) evaluated for routine cardiovascular and renal surveillance. Blood pressure well-controlled at 116/66 mmHg. Identified high-value findings: Potassium 5.7 mmol/L (Source: Sunrise Haven CMP, p.1), Creatinine 1.60 mg/dL (Source: Sunrise Haven CMP, p.2). No hepatic or cardiac enzyme elevation observed. Severe penicillin/sulfa allergies documented.`
         );
       }
     }, 600);

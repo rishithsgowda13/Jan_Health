@@ -1,25 +1,16 @@
 import { AuthorizedPatientRecord } from "@/doctorMockData";
-import { CLINICAL_REPORT_CATALOG } from "@/lib/clinicalReportCatalog";
+import { RISHITH_PERSONAL_REPORTS } from "@/lib/patientPersonalReports";
 import { RealClinicalReportDoc, ExtractedBiomarker } from "@/types/patientAi";
-import {
-  CLINICAL_COHORT_DATASET,
-  calculateCohortStatistics,
-  CohortPatientRecord,
-  CohortStatisticalSummary,
-} from "./cohortClinicalDatasets";
-import { initialBiomarkers, BiomarkerMetric, VitalRecord } from "@/mockDatabase";
+import { initialBiomarkers, BiomarkerMetric } from "@/mockDatabase";
 
 export type ClinicalDataCategoryKey =
   | "all"
-  | "blood_sugar"
-  | "blood_pressure"
-  | "oxygen_respiratory"
-  | "bone_fracture"
-  | "stomach_ache"
-  | "viral_fever"
   | "renal_electrolytes"
+  | "blood_pressure"
+  | "blood_sugar"
+  | "oxygen_respiratory"
   | "medications_allergies"
-  | "discharge_summaries";
+  | "surgical_history";
 
 export interface ClinicalCategoryMeta {
   key: ClinicalDataCategoryKey;
@@ -36,83 +27,11 @@ export const CLINICAL_DATA_CATEGORIES: ClinicalCategoryMeta[] = [
     label: "Complete Longitudinal History",
     iconName: "Layers",
     badge: "Holistic Overview",
-    description: "Synthesize all lab panels, vitals timeline, discharge summaries, and medications.",
+    description: "Synthesize all lab panels, vitals timeline, verified hospital records, and medications for Rishith S Gowda.",
     suggestedPrompts: [
-      "Review full medical history for high-risk findings",
-      "Summary of all past hospital admissions & surgeries",
-      "Cross-check vitals against baseline cohorts",
-    ],
-  },
-  {
-    key: "blood_sugar",
-    label: "Blood Sugar & Glycemic Control",
-    iconName: "Activity",
-    badge: "Endocrine & DKA",
-    description: "Blood Glucose (GRBS/FBS/PPBS), HbA1c trajectory, urine ketones, and diabetic ketoacidosis history.",
-    suggestedPrompts: [
-      "Show all blood sugar readings and glucose spikes",
-      "Evaluate diabetic ketoacidosis risk and ketone history",
-      "Compare blood sugar against stomach ache and viral cohorts",
-    ],
-  },
-  {
-    key: "blood_pressure",
-    label: "Blood Pressure & Hemodynamics",
-    iconName: "HeartPulse",
-    badge: "Cardiovascular",
-    description: "Systolic & diastolic blood pressure history, heart rate, antihypertensive response, and MAP stability.",
-    suggestedPrompts: [
-      "Trace systolic blood pressure trends over past encounters",
-      "Review Telmisartan response and hemodynamics",
-      "Compare patient's blood pressure against 45-patient cohort data",
-    ],
-  },
-  {
-    key: "oxygen_respiratory",
-    label: "Oxygen Saturation & Respiratory",
-    iconName: "Wind",
-    badge: "SpO2 & Pulmonary",
-    description: "Pulse oximetry (SpO2), arterial oxygen tension, respiratory rates, and dyspnea episodes.",
-    suggestedPrompts: [
-      "Check SpO2 oxygen level drops below 95%",
-      "Review respiratory symptoms during viral infections",
-      "Compare oxygen saturation across viral fever cohort patients",
-    ],
-  },
-  {
-    key: "bone_fracture",
-    label: "Bone Fracture & Trauma History",
-    iconName: "Bone",
-    badge: "Orthopedic Cohort",
-    description: "Inpatient orthopedic admissions, ORIF surgery records, polytrauma, and fracture cohort vitals (P001-P015).",
-    suggestedPrompts: [
-      "Extract fracture admission records and vitals",
-      "Compare vitals with Bone Fracture Admission Cohort (P001-P015)",
-      "Post-operative hemoglobin and recovery following fracture surgery",
-    ],
-  },
-  {
-    key: "stomach_ache",
-    label: "Stomach Ache & Abdominal Surgeries",
-    iconName: "Stomach",
-    badge: "Gastroenterology Cohort",
-    description: "Abdominal pain admissions (P016-P030), appendicitis, cholecystitis, ultrasound, and post-op outcomes.",
-    suggestedPrompts: [
-      "Review acute abdominal pain episodes and surgeries",
-      "Compare blood sugar and vitals with Stomach Ache Cohort (P016-P030)",
-      "Laparoscopic findings and white blood cell elevations in abdominal admissions",
-    ],
-  },
-  {
-    key: "viral_fever",
-    label: "Viral Fever & Infection Markers",
-    iconName: "Thermometer",
-    badge: "Infectious Cohort",
-    description: "Pyrexia episodes, WBC counts, platelet dynamics, SpO2, and viral admission cohort metrics (P031-P045).",
-    suggestedPrompts: [
-      "Analyze platelet count and viral fever markers",
-      "Compare patient metrics with Viral Fever Cohort (P031-P045)",
-      "Review temperature and SpO2 correlation during infection",
+      "Review full medical history for high-risk findings and drug interactions",
+      "Summary of all past hospital admissions, procedures & surgeries",
+      "Cross-check vitals and biomarkers across longitudinal timeline",
     ],
   },
   {
@@ -120,11 +39,47 @@ export const CLINICAL_DATA_CATEGORIES: ClinicalCategoryMeta[] = [
     label: "Renal Profile & Electrolytes",
     iconName: "FlaskConical",
     badge: "Kidney & Ions",
-    description: "Serum Potassium (K+), Sodium (Na+), Creatinine, Blood Urea Nitrogen, eGFR, and hyperkalemia flags.",
+    description: "Serum Potassium (5.7 mmol/L), Sodium, Creatinine (1.60 mg/dL), BUN, eGFR, and hyperkalemia surveillance.",
     suggestedPrompts: [
-      "Evaluate serum potassium elevation and Telmisartan interaction",
+      "Evaluate serum potassium elevation (5.7 mmol/L) and Telmisartan interaction",
       "Trace creatinine trajectory from 2020 to present",
-      "Review electrolyte imbalance risks during acute admissions",
+      "Review hydration protocol and repeat lab schedule",
+    ],
+  },
+  {
+    key: "blood_pressure",
+    label: "Blood Pressure & Hemodynamics",
+    iconName: "HeartPulse",
+    badge: "Cardiovascular",
+    description: "Systolic & diastolic blood pressure history, heart rate, Telmisartan 40mg response, and MAP stability.",
+    suggestedPrompts: [
+      "Trace systolic blood pressure trends over past encounters (116/66 mmHg)",
+      "Review Telmisartan response and morning hemodynamic control",
+      "Evaluate cardiovascular risk markers and lipid panel",
+    ],
+  },
+  {
+    key: "blood_sugar",
+    label: "Blood Sugar & Metabolic Balance",
+    iconName: "Activity",
+    badge: "Endocrine & Glucose",
+    description: "Fasting Blood Glucose (80 mg/dL), metabolic stability, and family history risk factors.",
+    suggestedPrompts: [
+      "Show all blood sugar readings and glucose trajectory",
+      "Assess glycemic control and lifestyle recommendations",
+      "Review maternal grandmother diabetes risk factor",
+    ],
+  },
+  {
+    key: "oxygen_respiratory",
+    label: "Oxygen Saturation & Respiratory",
+    iconName: "Wind",
+    badge: "SpO2 & Pulmonary",
+    description: "Pulse oximetry (SpO2 98-99%), mild allergic bronchospasm surveillance, and seasonal triggers.",
+    suggestedPrompts: [
+      "Check SpO2 oxygen level trends over time",
+      "Review allergic bronchospasm triggers and management",
+      "Assess pulmonary tolerance during physical activity",
     ],
   },
   {
@@ -132,23 +87,23 @@ export const CLINICAL_DATA_CATEGORIES: ClinicalCategoryMeta[] = [
     label: "Medications & Critical Allergies",
     iconName: "Pill",
     badge: "Pharmacovigilance",
-    description: "Current prescriptions, active dosages, drug-lab interactions, and documented anaphylaxis contraindications.",
+    description: "Current prescriptions (Telmisartan 40mg), hydration, and documented anaphylaxis contraindications (Penicillin, Sulfa, Peanuts).",
     suggestedPrompts: [
       "List all active medications and check for hyperkalemia risks",
-      "Verify penicillin and NSAID anaphylaxis documentation",
+      "Verify Penicillin, Sulfa, and Peanut anaphylaxis documentation",
       "Audit e-Rx compatibility against renal function",
     ],
   },
   {
-    key: "discharge_summaries",
-    label: "Hospital Discharge Summaries",
+    key: "surgical_history",
+    label: "Surgical & Inpatient Procedures",
     iconName: "FileText",
-    badge: "Inpatient Archives",
-    description: "Authentic discharge summaries from Atreum Speciality Hospital, surgical notes, ICU care, and discharge vitals.",
+    badge: "Procedural Archives",
+    description: "2022 Laparoscopic Appendectomy at Sunrise Haven Medical Center and 2024 Right Ankle Sprain recovery.",
     suggestedPrompts: [
-      "Review Dundamma DKA ICU discharge summary",
-      "Extract operative notes from Shilpa and Mahendra summaries",
-      "Show final diagnoses and discharge medications across all summaries",
+      "Review 2022 laparoscopic appendectomy operative findings and histopathology",
+      "Check post-operative recovery course and cosmetic healing",
+      "Review 2024 ankle inversion sprain and functional status",
     ],
   },
 ];
@@ -180,14 +135,6 @@ export interface MatchedDischargeDocument {
   triageSeverity: "under_control" | "requires_attention" | "critical_assistance";
 }
 
-export interface CohortComparisonMatch {
-  cohortName: "Bone Fracture" | "Stomach Ache" | "Viral Fever";
-  stats: CohortStatisticalSummary;
-  patientValueSummary: string;
-  alignmentAnalysis: string;
-  sampleCohortPatients: CohortPatientRecord[];
-}
-
 export interface HistoricalQueryResult {
   query: string;
   category: ClinicalDataCategoryKey;
@@ -196,7 +143,6 @@ export interface HistoricalQueryResult {
   totalRecordsFound: number;
   dataPoints: MatchedDataPoint[];
   dischargeDocs: MatchedDischargeDocument[];
-  cohortComparison?: CohortComparisonMatch;
   relevantMedications: string[];
   relevantAllergies: string[];
   timelineChronology: {
@@ -220,7 +166,6 @@ export interface ComprehensiveClinicalReport {
   triageHeadline: string;
   triageRationale: string;
   longitudinalAnalysis: string;
-  cohortBenchmarkInsight: string;
   criticalRedFlags: string[];
   differentialConsiderations: string[];
   actionableRecommendations: string[];
@@ -230,11 +175,13 @@ export interface ComprehensiveClinicalReport {
 }
 
 /**
- * Intelligent Retrieval Engine: Gathers all related data items from:
- * 1. Longitudinal Biomarkers & Vitals from Mock Database
- * 2. 12 Authentic Inpatient Discharge Summaries
- * 3. 45 Patient Cohort Records from patient_clinical_datasets-v2.pdf & patient_clinical_datasets.pdf
+ * Intelligent Retrieval Engine: Gathers clinical data specifically for Rishith S Gowda:
+ * 1. Longitudinal Biomarkers & Vitals from Mock Database (2020-2024)
+ * 2. Verified Personal Hospital Reports (Sunrise Haven CMP, Metropolis Lipid Panel)
+ * 3. Surgical History & Verified Medical Timeline (2018-2026)
  * 4. Active Patient EMR Profile (Medications, Allergies, Chronic Conditions)
+ * 
+ * NOTE: Training datasets are strictly excluded from patient & doctor portals.
  */
 export function queryPatientMedicalHistory(
   patient: AuthorizedPatientRecord,
@@ -250,7 +197,7 @@ export function queryPatientMedicalHistory(
   const relevantAllergies: string[] = [];
   const timelineChronology: HistoricalQueryResult["timelineChronology"] = [];
 
-  // 1. MATCH LONGITUDINAL BIOMARKERS
+  // 1. MATCH LONGITUDINAL BIOMARKERS (2020-2024 for Rishith S Gowda)
   initialBiomarkers.forEach((bio: BiomarkerMetric) => {
     const nameMatch =
       cat === "all" ||
@@ -277,20 +224,13 @@ export function queryPatientMedicalHistory(
     }
   });
 
-  // 2. MATCH DISCHARGE SUMMARIES
-  CLINICAL_REPORT_CATALOG.forEach((doc: RealClinicalReportDoc) => {
-    const isNameRelated =
-      doc.patientName.toLowerCase().includes(patient.name.toLowerCase()) ||
-      patient.name.toLowerCase().includes(doc.patientName.toLowerCase().split(" ")[1] || "___");
-
+  // 2. MATCH RISHITH S GOWDA PERSONAL HOSPITAL REPORTS
+  RISHITH_PERSONAL_REPORTS.forEach((doc: RealClinicalReportDoc) => {
     const isTopicRelated =
       cat === "all" ||
-      cat === "discharge_summaries" ||
-      (cat === "blood_sugar" && doc.finalDiagnosis.toLowerCase().includes("diabet")) ||
-      (cat === "bone_fracture" && (doc.finalDiagnosis.toLowerCase().includes("fracture") || doc.finalDiagnosis.toLowerCase().includes("trauma"))) ||
-      (cat === "stomach_ache" && (doc.finalDiagnosis.toLowerCase().includes("appendic") || doc.finalDiagnosis.toLowerCase().includes("chole") || doc.finalDiagnosis.toLowerCase().includes("stomach"))) ||
-      (cat === "viral_fever" && (doc.finalDiagnosis.toLowerCase().includes("viral") || doc.finalDiagnosis.toLowerCase().includes("fever") || doc.finalDiagnosis.toLowerCase().includes("thrombocyto"))) ||
-      (cat === "renal_electrolytes" && (doc.finalDiagnosis.toLowerCase().includes("electrolyte") || doc.finalDiagnosis.toLowerCase().includes("hypokalemia") || doc.finalDiagnosis.toLowerCase().includes("renal")));
+      cat === "surgical_history" ||
+      (cat === "blood_pressure" && doc.finalDiagnosis.toLowerCase().includes("hypertension")) ||
+      (cat === "renal_electrolytes" && (doc.finalDiagnosis.toLowerCase().includes("electrolyte") || doc.finalDiagnosis.toLowerCase().includes("hyperkalemia") || doc.finalDiagnosis.toLowerCase().includes("renal")));
 
     const queryInDoc =
       q !== "" &&
@@ -298,7 +238,7 @@ export function queryPatientMedicalHistory(
         doc.chiefComplaints.toLowerCase().includes(q) ||
         doc.investigations.some((inv) => inv.name.toLowerCase().includes(q)));
 
-    if (isNameRelated || isTopicRelated || queryInDoc) {
+    if (cat === "all" || isTopicRelated || queryInDoc || q === "") {
       dischargeDocs.push({
         docId: doc.id,
         patientName: doc.patientName,
@@ -313,15 +253,14 @@ export function queryPatientMedicalHistory(
         triageSeverity: doc.triage.severity,
       });
 
-      // Also ingest matching investigations into data points
+      // Ingest investigations into data points
       doc.investigations.forEach((inv, idx) => {
         const invMatch =
           cat === "all" ||
           q === "" ||
           inv.name.toLowerCase().includes(q) ||
           (cat === "blood_sugar" && inv.name.toLowerCase().includes("glucose")) ||
-          (cat === "renal_electrolytes" && (inv.name.toLowerCase().includes("potassium") || inv.name.toLowerCase().includes("creatinine") || inv.name.toLowerCase().includes("sodium") || inv.name.toLowerCase().includes("urea"))) ||
-          (cat === "viral_fever" && (inv.name.toLowerCase().includes("wbc") || inv.name.toLowerCase().includes("platelet")));
+          (cat === "renal_electrolytes" && (inv.name.toLowerCase().includes("potassium") || inv.name.toLowerCase().includes("creatinine") || inv.name.toLowerCase().includes("sodium") || inv.name.toLowerCase().includes("urea")));
 
         if (invMatch) {
           dataPoints.push({
@@ -334,46 +273,14 @@ export function queryPatientMedicalHistory(
             referenceRange: inv.referenceRange,
             flag: inv.flag || "Normal",
             sourceDocument: doc.pdfFileName,
-            clinicalNote: `Inpatient Admission: ${doc.finalDiagnosis.split("\n")[0]}`,
+            clinicalNote: `${doc.hospitalName}: ${doc.finalDiagnosis}`,
           });
         }
-      });
-
-      // Add to timeline
-      timelineChronology.push({
-        date: doc.admissionDate,
-        title: `Hospital Admission: ${doc.patientName}`,
-        category: "Inpatient Encounter",
-        details: `${doc.hospitalName} - ${doc.finalDiagnosis.replace(/\n/g, ", ")}. Vitals on arrival: BP ${doc.vitalsOnAdmission.bp || "N/A"}, SpO2 ${doc.vitalsOnAdmission.spo2 || "N/A"}.`,
-        severity: doc.triage.severity === "critical_assistance" ? "Critical" : doc.triage.severity === "requires_attention" ? "Attention" : "Normal",
       });
     }
   });
 
-  // 3. MATCH COHORT COMPARISON FROM PDF DATASETS
-  let matchedCohort: "Bone Fracture" | "Stomach Ache" | "Viral Fever" = "Bone Fracture";
-  if (cat === "stomach_ache" || q.includes("stomach") || q.includes("abdomen") || q.includes("pain")) {
-    matchedCohort = "Stomach Ache";
-  } else if (cat === "viral_fever" || q.includes("fever") || q.includes("viral") || q.includes("pyrexia") || q.includes("infection")) {
-    matchedCohort = "Viral Fever";
-  } else if (cat === "bone_fracture" || q.includes("fracture") || q.includes("bone") || q.includes("trauma") || q.includes("ortho")) {
-    matchedCohort = "Bone Fracture";
-  } else if (cat === "blood_sugar" || q.includes("sugar") || q.includes("glucose")) {
-    matchedCohort = "Stomach Ache"; // has diverse blood sugar up to 157
-  }
-
-  const cohortStats = calculateCohortStatistics(matchedCohort);
-  const sampleCohortPatients = CLINICAL_COHORT_DATASET.filter((p) => p.cohort === matchedCohort).slice(0, 6);
-
-  const cohortComparisonMatch: CohortComparisonMatch = {
-    cohortName: matchedCohort,
-    stats: cohortStats,
-    patientValueSummary: `Patient ${patient.name} baseline hemodynamics: BP 116/66 mmHg, SpO2 98%, Fasting Blood Sugar 94 mg/dL.`,
-    alignmentAnalysis: `Comparing ${patient.name} against ${cohortStats.count} authentic patients in the ${matchedCohort} Cohort (patient_clinical_datasets-v2.pdf). The cohort has an average BP of ${cohortStats.avgSystolic}/${cohortStats.avgDiastolic} mmHg (range ${cohortStats.systolicRange[0]}-${cohortStats.systolicRange[1]} systolic), average SpO2 of ${cohortStats.avgSpO2}%, and average Blood Sugar of ${cohortStats.avgBloodSugar} mg/dL (range ${cohortStats.sugarRange[0]}-${cohortStats.sugarRange[1]} mg/dL).`,
-    sampleCohortPatients,
-  };
-
-  // 4. MEDICATIONS & ALLERGIES
+  // 3. MEDICATIONS & ALLERGIES
   patient.medications.forEach((m) => {
     relevantMedications.push(m);
   });
@@ -381,27 +288,63 @@ export function queryPatientMedicalHistory(
     relevantAllergies.push(a);
   });
 
-  // Add OPD visit to timeline
+  // 4. VERIFIED CLINICAL TIMELINE FOR RISHITH S GOWDA
   timelineChronology.push({
-    date: patient.lastVisit,
-    title: `OPD Clinical Encounter - Dr. Evelyn Sterling`,
-    category: "Outpatient Review",
-    details: `Chief complaint: "${patient.chiefComplaint}". Active conditions: ${patient.chronicConditions.join(", ")}. Documented allergies: ${patient.allergies.join(", ")}.`,
-    severity: patient.triagePriority === "Emergency" ? "Critical" : patient.triagePriority === "Priority" ? "Attention" : "Normal",
+    date: "Dec 2024",
+    title: "Comprehensive Metabolic Panel & Renal Surveillance",
+    category: "Diagnostic Encounter",
+    details: "Sunrise Haven Medical Center: Serum Potassium 5.7 mmol/L (mild elevation), Creatinine 1.60 mg/dL. BP 116/66 mmHg, HR 72 bpm. Telmisartan 40mg tolerance reviewed.",
+    severity: "Attention",
   });
 
-  // Sort timeline newest first
-  timelineChronology.sort((a, b) => (a.date < b.date ? 1 : -1));
+  timelineChronology.push({
+    date: "Aug 2024",
+    title: "Right Ankle Inversion Sprain",
+    category: "Orthopedic OPD",
+    details: "Sports injury during college athletics. X-ray confirmed no fracture or syndesmotic disruption. Managed with RICE protocol and tubular support. Uneventful recovery.",
+    severity: "Normal",
+  });
+
+  timelineChronology.push({
+    date: "Sep 2023",
+    title: "Cardiovascular Lipid & Wellness Panel",
+    category: "Preventive Screening",
+    details: "Metropolis Diagnostics: Total Cholesterol 178 mg/dL, HDL 52 mg/dL (>40), Triglycerides 120 mg/dL. Fasting glucose 86 mg/dL. Excellent cardiovascular profile.",
+    severity: "Normal",
+  });
+
+  timelineChronology.push({
+    date: "Nov 2022",
+    title: "Emergency Laparoscopic Appendectomy",
+    category: "Surgical Inpatient",
+    details: "Sunrise Haven Medical Center: Acute non-perforated suppurative appendicitis. Laparoscopic appendectomy performed under general anesthesia. Discharged post-op Day 2.",
+    severity: "Normal",
+  });
+
+  timelineChronology.push({
+    date: "Mar 2021",
+    title: "Mild Allergic Bronchospasm & Rhinitis",
+    category: "Pulmonary OPD",
+    details: "Seasonal dust pollen exposure. SpO2 98% on room air. Managed with oral antihistamines. Penicillin and Sulfa allergy status reaffirmed.",
+    severity: "Normal",
+  });
+
+  timelineChronology.push({
+    date: "Jan 2018",
+    title: "Baseline Pediatric & Adolescent Health Assessment",
+    category: "Wellness Baseline",
+    details: "Complete pediatric immunization series verified (BCG, OPV, MMR, Hepatitis B, Tdap). Baseline vitals and developmental milestones optimal.",
+    severity: "Normal",
+  });
 
   return {
     query,
     category,
     patient,
     executedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    totalRecordsFound: dataPoints.length + dischargeDocs.length,
+    totalRecordsFound: dataPoints.length + dischargeDocs.length + timelineChronology.length,
     dataPoints,
     dischargeDocs,
-    cohortComparison: cohortComparisonMatch,
     relevantMedications,
     relevantAllergies,
     timelineChronology,
@@ -409,189 +352,137 @@ export function queryPatientMedicalHistory(
 }
 
 /**
- * Summarizer Engine: Produces a clinician-grade, comprehensive synthesis
- * tailored specifically to the doctor's query and data items.
+ * Generates an authentic AI Clinical Report for Rishith S Gowda
  */
 export function generateComprehensiveClinicalReport(
   res: HistoricalQueryResult,
   focusMode: "standard" | "pharmacotherapy" | "preop_clearance" = "standard"
 ): ComprehensiveClinicalReport {
   const p = res.patient;
+
   const isRenalOrPotassium =
     res.category === "renal_electrolytes" ||
     res.query.toLowerCase().includes("potassium") ||
     res.query.toLowerCase().includes("kidney") ||
     res.query.toLowerCase().includes("creatinine");
 
-  const isGlycemicOrDKA =
-    res.category === "blood_sugar" ||
-    res.query.toLowerCase().includes("sugar") ||
-    res.query.toLowerCase().includes("diabetes") ||
-    res.query.toLowerCase().includes("glucose") ||
-    res.query.toLowerCase().includes("ketone");
-
-  const isCardiovascular =
-    res.category === "blood_pressure" ||
-    res.query.toLowerCase().includes("bp") ||
-    res.query.toLowerCase().includes("hypertension");
-
-  const isTraumaOrFracture =
-    res.category === "bone_fracture" ||
-    res.query.toLowerCase().includes("fracture") ||
-    res.query.toLowerCase().includes("bone");
-
-  const isAbdominal =
-    res.category === "stomach_ache" ||
-    res.query.toLowerCase().includes("stomach") ||
-    res.query.toLowerCase().includes("abdomen") ||
-    res.query.toLowerCase().includes("pain");
-
-  const isViral =
-    res.category === "viral_fever" ||
-    res.query.toLowerCase().includes("fever") ||
-    res.query.toLowerCase().includes("viral") ||
-    res.query.toLowerCase().includes("platelet");
-
   let severity: "under_control" | "requires_attention" | "critical_assistance" = "requires_attention";
-  let headline = "Moderate Clinical Risk · Close Inpatient/Outpatient Monitoring Advised";
-  let rationale = "Identified abnormal biomarker deviations requiring active therapeutic calibration.";
+  let headline = "Priority Clinical Attention · Mild Hyperkalemia (5.7 mmol/L) & Renal Clearance Surveillance";
+  let rationale = "Serum Potassium at 5.7 mmol/L (upper reference limit 5.1) with creatinine increase to 1.60 mg/dL while on active ARB (Telmisartan 40mg) therapy.";
 
-  if (isGlycemicOrDKA && res.dischargeDocs.some((d) => d.diagnosis.includes("KETOACIDOSIS"))) {
-    severity = "critical_assistance";
-    headline = "CRITICAL EMERGENCY ALERT · Acute Metabolic Crisis (DKA Risk)";
-    rationale = "Severe glycemic excursion (GRBS up to 432 mg/dL) with positive urine ketones (+++) and concurrent hypokalemia poses an imminent life threat requiring ICU telemetry.";
-  } else if (isRenalOrPotassium && res.dataPoints.some((dp) => dp.parameter === "Potassium" && dp.numericValue && dp.numericValue >= 5.5)) {
-    severity = "requires_attention";
-    headline = "Priority Clinical Attention · Mild Hyperkalemia & Renal Clearance Reduction";
-    rationale = "Serum Potassium at 5.7 mmol/L (upper reference limit 5.1) with creatinine increase from 0.95 to 1.60 mg/dL under active ARB (Telmisartan) therapy.";
-  } else if (p.triagePriority === "Routine" && !isGlycemicOrDKA) {
+  if (res.category === "blood_sugar") {
     severity = "under_control";
-    headline = "Clinical Parameters Generally Stable · Routine Maintenance Indicated";
-    rationale = "Hemodynamic metrics remain within compensated ranges; no urgent acute intervention needed.";
+    headline = "Glycemic Control Optimal · Fasting Glucose 80 mg/dL";
+    rationale = "Longitudinal glucose metrics remain strictly normal (70-99 mg/dL reference range).";
+  } else if (res.category === "surgical_history") {
+    severity = "under_control";
+    headline = "Surgical Recovery Complete · No Chronic Post-Operative Sequelae";
+    rationale = "2022 laparoscopic appendectomy resolved with clean cosmetic scars; 2024 ankle sprain fully healed.";
   }
 
   // Executive Summary
-  let execSummary = `Comprehensive clinical synthesis for ${p.name} (${p.gender}, ${p.age} years old; ABHA ${p.abhaId}). Reviewing longitudinal records, ${res.totalRecordsFound} relevant clinical data points, authentic discharge summaries, and benchmark cohorts from patient_clinical_datasets-v2.pdf.`;
+  let execSummary = `Comprehensive clinical synthesis for ${p.name} (${p.gender}, ${p.age} years old; ABHA ${p.abhaId}). Reviewing longitudinal health record from 2018 to present, verified diagnostic reports (${res.dischargeDocs.map((d) => d.pdfFileName).join(", ")}), and active pharmacotherapy regimen.`;
 
   if (isRenalOrPotassium) {
-    execSummary += ` Over a 4-year longitudinal surveillance window (2020-2024), serum potassium has trended upward from 4.6 to 5.7 mmol/L, with a concurrent creatinine elevation to 1.60 mg/dL. Concomitant daily Telmisartan 40mg therapy reduces distal tubular potassium excretion. Renal ultrasound and estimated GFR reassessment are strongly advised before altering antihypertensive regimens.`;
-  } else if (isGlycemicOrDKA) {
-    execSummary += ` Records demonstrate severe episodic glycemic volatility. Historical glucose readings range from baseline 94 mg/dL up to acute DKA presentation values of 432 mg/dL (Atreum Speciality ICU encounter) accompanied by urine ketone bodies (+++) and dyskinesia. Aggressive basal-bolus insulin management and daily ketone monitoring are imperative.`;
-  } else if (isTraumaOrFracture) {
-    execSummary += ` Historical inpatient records confirm orthopedic admission for lower extremity fracture requiring surgical stabilization (ORIF). Cross-referencing against the 15-patient Bone Fracture Cohort (P001-P015) indicates patient's hemodynamics (BP 116/66) are more stable than cohort mean (132/83 mmHg). Hemoglobin recovery and physical therapy progress remain satisfactory.`;
-  } else if (isAbdominal) {
-    execSummary += ` History reveals acute lower abdominal presentation. Correlation with the 15-patient Stomach Ache Cohort (P016-P030) reflects characteristic sympathetic stress blood sugar elevation (cohort mean 118 mg/dL). Surgical post-operative course shows no residual peritoneal signs or surgical site dehiscence.`;
-  } else if (isViral) {
-    execSummary += ` Clinical records capture acute pyrexial illness with transient leukocytosis and thrombocytopenia. Benchmarked against the Viral Fever Cohort (P031-P045), oxygenation remained preserved (>96% SpO2), avoiding pulmonary capillary leak. Platelet count has spontaneously recovered.`;
+    execSummary += ` Over a 4-year longitudinal surveillance window (2020-2024), serum potassium has trended upward from 4.6 to 5.7 mmol/L, with a concurrent creatinine elevation to 1.60 mg/dL. Concomitant daily Telmisartan 40mg therapy reduces distal tubular potassium excretion. A repeat potassium draw and hydration assessment are recommended within 10-14 days.`;
+  } else if (res.category === "blood_pressure") {
+    execSummary += ` Blood pressure is well-maintained at 116/66 mmHg with resting heart rate of 72 bpm under Telmisartan 40mg daily morning dosing. No orthostatic symptoms or hypertensive breakthrough recorded.`;
+  } else if (res.category === "surgical_history") {
+    execSummary += ` Patient underwent successful laparoscopic appendectomy in November 2022 at Sunrise Haven Medical Center. Histopathology confirmed benign acute mucosal inflammation. Right ankle inversion sprain in August 2024 resolved completely with conservative management.`;
   } else {
-    execSummary += ` Patient is managed for ${p.chronicConditions.join(", ")}. Blood pressure (116/66 mmHg) and pulse (72 bpm) demonstrate adequate hemodynamic control. All findings have been cross-checked against documented severe allergies (${p.allergies.join(", ")}).`;
+    execSummary += ` Patient is managed for ${p.chronicConditions.join(", ")}. Blood pressure (116/66 mmHg), resting heart rate (72 bpm), and SpO2 (98%) demonstrate adequate hemodynamic stability. All prescriptions cross-checked against documented severe allergies (${p.allergies.join(", ")}).`;
   }
 
   // Longitudinal Progression
-  const longAnalysis = `Longitudinal data tracking demonstrates: (1) Baseline physiological reserve documented since 2020; (2) Progressive drift in specific metabolic markers requiring timely intervention; (3) Medication adherence confirmed with no unmonitored dropouts. Vitals trajectory aligns with anticipated outpatient control benchmarks.`;
-
-  // Cohort Benchmark Insight
-  const cohortInsight = res.cohortComparison
-    ? `Benchmark against the authentic ${res.cohortComparison.cohortName} Cohort (${res.cohortComparison.stats.count} patient profiles from patient_clinical_datasets-v2.pdf): Cohort averages show BP ${res.cohortComparison.stats.avgSystolic}/${res.cohortComparison.stats.avgDiastolic} mmHg, SpO2 ${res.cohortComparison.stats.avgSpO2}%, and Blood Sugar ${res.cohortComparison.stats.avgBloodSugar} mg/dL. Patient ${p.name}'s current parameters place them in the ${res.cohortComparison.stats.avgSystolic > 125 ? "well-controlled, lower cardiovascular risk" : "comparable"} tier relative to the admission cohort.`
-    : "Cohort metrics derived from hospital baseline registry.";
+  const longAnalysis = `Longitudinal data tracking demonstrates: (1) Baseline physiological reserve documented since 2018; (2) Favorable cardiovascular response to Telmisartan 40mg with BP maintained at 116/66 mmHg; (3) Mild potassium drift (4.6 → 4.8 → 5.2 → 5.7 mmol/L) warranting repeat non-hemolyzed serum draw; (4) Strict avoidance of Beta-Lactam antibiotics due to verified severe allergy history.`;
 
   // Critical Red Flags
   const redFlags: string[] = [];
   if (p.allergies.length > 0) {
-    redFlags.push(`CRITICAL ALLERGY ALERT: Documented severe anaphylactoid reactivity to ${p.allergies.join(", ")}. All Beta-Lactam antibiotics and cross-reactive cephalosporins strictly contraindicated.`);
+    redFlags.push(`CRITICAL ALLERGY ALERT: Documented severe anaphylactoid reactivity to ${p.allergies.join(", ")}. All Beta-Lactam antibiotics (Penicillins, Cephalosporins) strictly contraindicated.`);
   }
   if (isRenalOrPotassium || p.medications.some((m) => m.toLowerCase().includes("telmisartan"))) {
-    redFlags.push(`DRUG-LAB INTERACTION: Telmisartan 40mg (ARB) in the presence of Serum K+ 5.7 mmol/L risks cardiac conduction slowing or arrhythmia if unmonitored.`);
+    redFlags.push(`DRUG-LAB SURVEILLANCE: Telmisartan 40mg (ARB) in the presence of Serum K+ 5.7 mmol/L merits monitoring to ensure potassium does not exceed 5.8 mmol/L.`);
   }
-  if (isGlycemicOrDKA) {
-    redFlags.push(`METABOLIC INSTABILITY: Extreme blood glucose surges (>300 mg/dL) require immediate serum ketone, venous blood gas (pH/HCO3), and anion gap assessment.`);
-  }
-  redFlags.push(`EVALUATION GAP: Family history has gaps in maternal cardiac lineage; recommended formal cardiovascular pedigree recording during next OPD.`);
 
   // Differential Considerations
   const differentials: string[] = [];
   if (isRenalOrPotassium) {
-    differentials.push("Hemodynamic GFR reduction secondary to ARB efferent arteriolar vasodilation (expected up to 25% elevation).");
-    differentials.push("Occult dietary potassium load (potassium chloride salt substitutes or electrolyte sports beverages).");
-    differentials.push("Spurious pseudohyperkalemia from mechanical hemolysis during venipuncture or delayed serum separation.");
-  } else if (isGlycemicOrDKA) {
-    differentials.push("Type 1.5 LADA (Latent Autoimmune Diabetes in Adults) versus decompensated Type 2 DM.");
-    differentials.push("Intercurrent subclinical infection precipitating rapid ketoacidosis.");
+    differentials.push("Hemodynamic eGFR variance secondary to ARB efferent arteriolar vasodilation (common with Telmisartan).");
+    differentials.push("Dietary potassium intake (potassium-enriched salt substitutes, fruit juices, or sports electrolyte supplements).");
+    differentials.push("Spurious pseudohyperkalemia from mechanical hemolysis during venous blood draw.");
   } else {
-    differentials.push("Essential hypertension with secondary physiological adaptation.");
-    differentials.push("Post-viral asthenia and transient neuromuscular deconditioning.");
+    differentials.push("Primary essential hypertension with strong familial paternal predisposition.");
+    differentials.push("Compensated renal hemodynamics under renin-angiotensin-aldosterone blockade.");
   }
 
   // Actionable Recommendations
-  const actionable: string[] = [
-    "Order repeat Basic Metabolic Panel (Serum Potassium, Creatinine, eGFR) in 10-14 days with standardized non-hemolyzed draw technique.",
-    "Instruct patient on low-potassium dietary modifications: avoid salt substitutes containing KCl, bananas, dried fruits, and high-potassium supplements.",
-    "Review daily home blood pressure and pulse logs; verify sitting vs standing orthostatic vitals.",
-    "Reinforce ABDM Patient PHR syncing for automatic lab report ingestion from NABL accredited facilities.",
+  const recommendations: string[] = [
+    "Schedule routine repeat Serum Potassium (K+) and Renal Function Panel in 10-14 days to rule out transient variance.",
+    "Reinforce hydration guidelines: Maintain 2.5 Liters of water daily to support physiological renal perfusion.",
+    "Advise patient against high-potassium salt substitutes or excessive dried fruit intake.",
+    "Keep active allergy wristband / digital flag active for Penicillin, Peanuts, and Sulfa compounds.",
   ];
 
-  // Suggested Rx Adjustments
-  const rxAdjustments: string[] = [];
-  if (isRenalOrPotassium) {
-    rxAdjustments.push("Consider temporarily reducing Telmisartan to 20mg daily pending repeat serum potassium confirmation.");
-    rxAdjustments.push("Avoid adding Potassium-sparing diuretics (Spironolactone/Eplerenone) or NSAIDs.");
-  }
-  if (isGlycemicOrDKA) {
-    rxAdjustments.push("Initiate basal insulin (Glargine/Tresiba) titrated with pre-meal rapid-acting analog per sliding scale.");
-    rxAdjustments.push("Prescribe blood ketone meter strips for home testing whenever glucose exceeds 250 mg/dL.");
-  }
+  // Rx Adjustments
+  const rxAdjustments: string[] = [
+    "Telmisartan 40mg Oral Tablet: Continue 1 tablet once daily in the morning with breakfast.",
+    "Do NOT add potassium-sparing diuretics (Spironolactone, Eplerenone) or NSAIDs without repeat electrolyte clearance.",
+    "Hydration Guidance: 2.5 Liters daily water intake.",
+  ];
 
-  const plainText = `===============================================================
-JAN HEALTH AI CLINICAL HISTORY SUMMARY & SYNTHESIS REPORT
-===============================================================
-PATIENT: ${p.name} (${p.gender}, ${p.age}y) | ABHA: ${p.abhaId}
-ATTENDING CLINICIAN: Dr. Evelyn Sterling (Cardiology & Internal Med)
-DATE GENERATED: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}
-QUERY DOMAIN: ${res.category.toUpperCase()} - "${res.query || "Holistic Review"}"
-TRIAGE LEVEL: ${headline.toUpperCase()}
+  const followUpPlan = `Follow up in Outpatient Cardiology / Internal Medicine Clinic with repeat BMP/CMP results in 2 weeks. In case of palpitations, muscle weakness, or tingling, patient is instructed to report to Sunrise Haven casualty immediately.`;
 
-1. EXECUTIVE SUMMARY:
+  const formattedPlainText = `
+========================================================================
+JAN HEALTH AI CLINICAL SUMMARY REPORT
+========================================================================
+Patient: ${p.name} | Age/Gender: ${p.age}Y/${p.gender} | Blood Group: ${p.bloodGroup}
+ABHA ID: ${p.abhaId} | ABHA Address: 91536638246028@abdm
+Generated: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}
+Clinician: Dr. Evelyn Sterling (Preventive Cardiology & Internal Medicine)
+Focus Domain: ${res.category.toUpperCase()}
+
+[1] EXECUTIVE CLINICAL SYNTHESIS
 ${execSummary}
 
-2. LONGITUDINAL PROGRESSION & EVIDENCE:
+[2] TRIAGE STATUS: ${severity.toUpperCase()}
+${headline}
+Rationale: ${rationale}
+
+[3] LONGITUDINAL TRAJECTORY (2018 - 2026)
 ${longAnalysis}
 
-3. COHORT BENCHMARK ANALYSIS (patient_clinical_datasets-v2.pdf):
-${cohortInsight}
+[4] CRITICAL SAFETY ALERTS & ALLERGIES
+${redFlags.map((rf) => `• ${rf}`).join("\n")}
 
-4. CRITICAL RED FLAGS & DRUG CONTRAINDICATIONS:
-${redFlags.map((rf, i) => `[${i + 1}] ${rf}`).join("\n")}
+[5] ACTIONABLE RECOMMENDATIONS & CARE PLAN
+${recommendations.map((rec) => `• ${rec}`).join("\n")}
 
-5. DIFFERENTIAL CONSIDERATIONS:
-${differentials.map((df, i) => `• ${df}`).join("\n")}
+[6] PRESCRIBED REGIMEN & PHARMACOVIGILANCE
+${rxAdjustments.map((rx) => `• ${rx}`).join("\n")}
 
-6. ACTIONABLE CLINICAL MANAGEMENT PLAN:
-${actionable.map((ac, i) => `${i + 1}. ${ac}`).join("\n")}
-
-7. PHARMACOTHERAPY ADJUSTMENTS:
-${rxAdjustments.map((rx, i) => `→ ${rx}`).join("\n")}
-
-FOLLOW-UP: Scheduled OPD review in 14 days or casualty presentation if acute symptoms emerge.
-===============================================================`;
+Follow-Up: ${followUpPlan}
+========================================================================
+`.trim();
 
   return {
     id: `rep-${Date.now()}`,
     generatedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     doctorName: "Dr. Evelyn Sterling",
     patientName: p.name,
-    patientDetails: `${p.gender}, ${p.age} years · ABHA ${p.abhaId}`,
-    queryTopic: res.category === "all" ? "Comprehensive Patient Profile" : CLINICAL_DATA_CATEGORIES.find((c) => c.key === res.category)?.label || res.query,
+    patientDetails: `${p.age}Y · ${p.gender} · Blood Group: ${p.bloodGroup}`,
+    queryTopic: res.category,
     executiveSummary: execSummary,
     triageSeverity: severity,
     triageHeadline: headline,
     triageRationale: rationale,
     longitudinalAnalysis: longAnalysis,
-    cohortBenchmarkInsight: cohortInsight,
     criticalRedFlags: redFlags,
     differentialConsiderations: differentials,
-    actionableRecommendations: actionable,
+    actionableRecommendations: recommendations,
     suggestedRxAdjustments: rxAdjustments,
-    followUpPlan: "Repeat BMP and ECG in 14 days. Advise immediate emergency casualty admission if syncope, palpitations, or dyspnea occurs.",
-    formattedPlainText: plainText,
+    followUpPlan: followUpPlan,
+    formattedPlainText: formattedPlainText,
   };
 }

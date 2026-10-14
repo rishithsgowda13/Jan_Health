@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CLINICAL_REPORT_CATALOG } from "@/lib/clinicalReportCatalog";
+import { RISHITH_PERSONAL_REPORTS } from "@/lib/patientPersonalReports";
 import { RealClinicalReportDoc, PredictiveForecastModel } from "@/types/patientAi";
 
 export const PatientUnderstandShare: React.FC = () => {
@@ -35,15 +35,15 @@ export const PatientUnderstandShare: React.FC = () => {
   const [userQuestion, setUserQuestion] = useState("");
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Active Document from the 12 PDF datasets
+  // Active Document from Rishith S Gowda's verified records
   const activeDoc: RealClinicalReportDoc =
-    CLINICAL_REPORT_CATALOG.find((d) => d.id === activeClinicalDocId) ||
-    CLINICAL_REPORT_CATALOG[0];
+    RISHITH_PERSONAL_REPORTS.find((d) => d.id === activeClinicalDocId) ||
+    RISHITH_PERSONAL_REPORTS[0];
 
   // Available forecasts in active document or fallback
   const activeForecasts = activeDoc.forecasts && activeDoc.forecasts.length > 0
     ? activeDoc.forecasts
-    : CLINICAL_REPORT_CATALOG[0].forecasts;
+    : RISHITH_PERSONAL_REPORTS[0].forecasts;
 
   const [selectedForecastIndex, setSelectedForecastIndex] = useState<number>(0);
   const activeForecast: PredictiveForecastModel = activeForecasts[selectedForecastIndex] || activeForecasts[0];
@@ -140,7 +140,7 @@ export const PatientUnderstandShare: React.FC = () => {
             onChange={(e) => setActiveClinicalDocId(e.target.value)}
             className="text-xs font-bold text-[#142B21] bg-[#F7FAF8] border border-[#D9E5DE] rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#0A6640]"
           >
-            {CLINICAL_REPORT_CATALOG.map((doc) => (
+            {RISHITH_PERSONAL_REPORTS.map((doc) => (
               <option key={doc.id} value={doc.id}>
                 {doc.triage.severity === "critical_assistance" ? "🔴 " : doc.triage.severity === "requires_attention" ? "🟡 " : "🟢 "}
                 {doc.patientName} ({doc.pdfFileName})

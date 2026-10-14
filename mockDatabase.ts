@@ -70,6 +70,7 @@ export interface FamilyHistoryItem {
 export interface Patient {
   id: string;
   abhaId: string;
+  abhaAddress?: string;
   name: string;
   dateOfBirth: string;
   age: number;
@@ -479,21 +480,22 @@ export const initialBiomarkers: BiomarkerMetric[] = [
 
 export const initialPatient: Patient = {
   id: "pat-101",
-  abhaId: "91-4821-9923-1049",
-  name: "Arjun Verma",
-  dateOfBirth: "1992-04-18",
-  age: 34,
+  abhaId: "91-5366-3824-6028",
+  abhaAddress: "91536638246028@abdm",
+  name: "Rishith S Gowda",
+  dateOfBirth: "2007-03-07",
+  age: 19,
   gender: "Male",
-  bloodGroup: "O+ Positive",
-  phone: "+91 98765 43210",
-  email: "arjun.verma@janhealth.in",
+  bloodGroup: "O- Negative (O-ve)",
+  phone: "9019928883",
+  email: "rishith.gowda@janhealth.in",
   preferredLanguage: "English (UK / IN)",
   preferredUnits: "Metric (mg/dL, mmol/L)",
   accessibilityHighContrast: false,
   emergencyContact: {
-    name: "Pooja Verma",
-    relation: "Spouse",
-    phone: "+91 98765 43211",
+    name: "Suresh Gowda",
+    relation: "Father",
+    phone: "+91 98450 12345",
   },
   allergies: ["Penicillin", "Peanuts", "Sulfa drugs"],
   chronicConditions: ["Hypertension (Grade 1)", "Mild Allergic Bronchospasm"],
@@ -528,7 +530,7 @@ export const initialPatient: Patient = {
       permissions: ["Heart Rate", "SpO2", "Blood Pressure"],
     },
   ],
-  qrCodeToken: "JAN-HLTH-ABHA-SECURE-91482199231049",
+  qrCodeToken: "JAN-HLTH-ABHA-SECURE-91536638246028",
   vitalsHistory: [
     {
       id: "v-1",
@@ -668,28 +670,14 @@ export const initialDoctorQueue: DoctorQueueItem[] = [
   {
     id: "q-1",
     patientId: "pat-101",
-    patientName: "Arjun Verma",
-    abhaId: "91-4821-9923-1049",
-    age: 34,
+    patientName: "Rishith S Gowda",
+    abhaId: "91-5366-3824-6028",
+    age: 21,
     gender: "Male",
-    tokenNumber: "OPD-04",
-    appointmentTime: "08:20 AM",
-    chiefComplaint: "Routine exam summary review & slight fatigue after workouts",
-    triagePriority: "Routine",
-    status: "In-Consultation",
-    breakGlassActive: false,
-  },
-  {
-    id: "q-2",
-    patientId: "pat-102",
-    patientName: "Sunita Devi",
-    abhaId: "91-3312-7811-2091",
-    age: 58,
-    gender: "Female",
-    tokenNumber: "OPD-05",
+    tokenNumber: "OPD-01",
     appointmentTime: "09:00 AM",
-    chiefComplaint: "Joint discomfort and HbA1c spike review",
-    triagePriority: "Priority",
+    chiefComplaint: "Routine health assessment, vitals review & biomarker diagnostics",
+    triagePriority: "Routine",
     status: "Waiting",
     breakGlassActive: false,
   },

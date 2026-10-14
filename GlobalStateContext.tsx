@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import {
   Patient,
   BiomarkerMetric,
@@ -13,9 +13,22 @@ import {
   initialHospital,
   VitalRecord,
 } from "./mockDatabase";
+import {
+  fetchPatientFromSupabase,
+  saveVitalToSupabase,
+  saveReportToSupabase,
+  syncPatientToSupabase,
+} from "@/lib/supabaseService";
 
 export type UserRole = "patient" | "doctor" | "hospital";
 export type ViewMode = "responsive" | "flutter-mobile";
+
+export interface AuthUser {
+  name: string;
+  role: UserRole;
+  phone: string;
+  abhaId?: string;
+}
 
 export interface ChatMessage {
   id: string;
@@ -82,6 +95,13 @@ interface GlobalStateContextType {
   requestDataDeletion: () => void;
   activeClinicalDocId: string;
   setActiveClinicalDocId: (id: string) => void;
+  isAuthenticated: boolean;
+  currentUser: AuthUser | null;
+  login: (phone: string, password: string, explicitRole?: UserRole) => { success: boolean; error?: string };
+  signup: (data: { name: string; phone: string; password: string; role: UserRole; abhaId?: string }) => { success: boolean; error?: string };
+  logout: () => void;
+  refreshSupabaseData: () => Promise<void>;
+  isSupabaseLive: boolean;
 }
 
 const GlobalStateContext = createContext<GlobalStateContextType | undefined>(undefined);
@@ -104,6 +124,101 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [exportRequested, setExportRequested] = useState(false);
   const [deletionRequested, setDeletionRequested] = useState(false);
   const [activeClinicalDocId, setActiveClinicalDocId] = useState<string>("dundamma_dka");
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isSupabaseLive, setIsSupabaseLive] = useState<boolean>(false);
+
+  const refreshSupabaseData = useCallback(async () => {
+    try {
+      const livePatient = await fetchPatientFromSupabase();
+      if (livePatient) {
+        setPatient(livePatient);
+        if (livePatient.uploadedReports && livePatient.uploadedReports.length > 0) {
+          setUploadedReports(livePatient.uploadedReports);
+        }
+        setIsSupabaseLive(true);
+      } else {
+        setIsSupabaseLive(false);
+      }
+    } catch (err) {
+      console.warn("JAN HEALTH: Could not connect to Supabase, using local state:", err);
+      setIsSupabaseLive(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSupabaseData();
+  }, [refreshSupabaseData]);
+
+  const login = (phone: string, password: string, explicitRole?: UserRole): { success: boolean; error?: string } => {
+    const p = phone.trim();
+    const pw = password.trim();
+
+    // Patient credentials: 1, 1 or 9019928883
+    if (
+      ((p === "1" || p === "9019928883") && (pw === "1" || pw === "9019928883")) ||
+      (explicitRole === "patient" && (p === "1" || p === "9019928883") && (pw === "1" || pw === "9019928883"))
+    ) {
+      setRole("patient");
+      setIsAuthenticated(true);
+      setCurrentUser({
+        name: "Rishith S Gowda",
+        role: "patient",
+        phone: "9019928883",
+        abhaId: "91-5366-3824-6028",
+      });
+      return { success: true };
+    }
+
+    // Doctor credentials: 2, 2
+    if ((p === "2" && pw === "2") || (explicitRole === "doctor" && p === "2" && pw === "2")) {
+      setRole("doctor");
+      setIsAuthenticated(true);
+      setCurrentUser({
+        name: "Dr. Evelyn Sterling, MD",
+        role: "doctor",
+        phone: "2",
+      });
+      return { success: true };
+    }
+
+    // Hospital credentials: 3, 3
+    if ((p === "3" && pw === "3") || (explicitRole === "hospital" && p === "3" && pw === "3")) {
+      setRole("hospital");
+      setIsAuthenticated(true);
+      setCurrentUser({
+        name: "Atreum Speciality Hospital Admin",
+        role: "hospital",
+        phone: "3",
+      });
+      return { success: true };
+    }
+
+    return {
+      success: false,
+      error: "Invalid credentials. Please enter Phone: 1, Password: 1 for Patient; Phone: 2, Password: 2 for Doctor; or Phone: 3, Password: 3 for Hospital.",
+    };
+  };
+
+  const signup = (data: { name: string; phone: string; password: string; role: UserRole; abhaId?: string }) => {
+    if (!data.phone.trim() || !data.password.trim()) {
+      return { success: false, error: "Phone number and password are required." };
+    }
+    setRole(data.role);
+    setIsAuthenticated(true);
+    setCurrentUser({
+      name: data.name || (data.role === "patient" ? "Rishith S Gowda" : data.role === "doctor" ? "Dr. Evelyn Sterling" : "Atreum Hospital Admin"),
+      role: data.role,
+      phone: data.phone,
+      abhaId: data.abhaId || (data.role === "patient" ? "91-5366-3824-6028" : undefined),
+    });
+    return { success: true };
+  };
+
+  const logout = () => {
+    setIsAuthenticated(false);
+    setCurrentUser(null);
+  };
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([
     {
@@ -158,7 +273,11 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const updatePatientProfile = (updates: Partial<Patient>) => {
-    setPatient((prev) => ({ ...prev, ...updates }));
+    setPatient((prev) => {
+      const updated = { ...prev, ...updates };
+      syncPatientToSupabase(updated).catch(() => {});
+      return updated;
+    });
     setNotifications((prev) => [
       {
         id: `notif-${Date.now()}`,
@@ -190,6 +309,9 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
 
     setUploadedReports((prev) => [report, ...prev]);
+    saveReportToSupabase(report, patient.id || "pat-101").catch((err) => {
+      console.warn("JAN HEALTH: Failed to persist report to Supabase:", err);
+    });
     setNotifications((prev) => [
       {
         id: `notif-${Date.now()}`,
@@ -265,6 +387,9 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
       ...prev,
       vitalsHistory: [newRecord, ...prev.vitalsHistory],
     }));
+    saveVitalToSupabase(newRecord, patient.id || "pat-101").catch((err) => {
+      console.warn("JAN HEALTH: Failed to persist vital to Supabase:", err);
+    });
   };
 
   const sendChatMessage = (query: string) => {
@@ -464,6 +589,13 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
         requestDataDeletion,
         activeClinicalDocId,
         setActiveClinicalDocId,
+        isAuthenticated,
+        currentUser,
+        login,
+        signup,
+        logout,
+        refreshSupabaseData,
+        isSupabaseLive,
       }}
     >
       {children}

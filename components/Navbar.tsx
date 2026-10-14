@@ -15,9 +15,12 @@ import {
   AlertTriangle,
   X,
   ExternalLink,
+  LogOut,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { SupabaseConfigModal } from "@/components/supabase/SupabaseConfigModal";
 
 export const Navbar: React.FC = () => {
   const {
@@ -27,8 +30,12 @@ export const Navbar: React.FC = () => {
     setViewMode,
     notifications,
     dismissNotification,
+    currentUser,
+    logout,
+    isSupabaseLive,
   } = useGlobalState();
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [showSupabaseModal, setShowSupabaseModal] = useState(false);
 
   const roles: { id: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
     {
@@ -75,73 +82,25 @@ export const Navbar: React.FC = () => {
             </div>
           </div>
 
-          {/* Role Switcher Tabs */}
-          <div className="flex items-center bg-emerald-50/70 p-1 rounded-xl border border-emerald-200/60 shadow-inner">
-            {roles.map((r) => {
-              const active = role === r.id;
-              return (
-                <button
-                  key={r.id}
-                  onClick={() => setRole(r.id)}
-                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
-                    active
-                      ? "bg-white text-emerald-800 shadow-sm border border-emerald-200"
-                      : "text-slate-600 hover:text-emerald-800 hover:bg-emerald-100/50"
-                  }`}
-                >
-                  <span className={active ? "text-emerald-600" : "text-slate-600"}>
-                    {r.icon}
-                  </span>
-                  <span>{r.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Right Action Tools: Flutter Preview Mode & Notifications */}
+          {/* Right Action: Only Notification Bell */}
           <div className="flex items-center space-x-2">
-            {/* View Mode Toggle: Responsive Web vs Flutter APK View */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setViewMode(viewMode === "responsive" ? "flutter-mobile" : "responsive")
-              }
-              className="text-xs h-8 px-2.5 flex items-center space-x-1.5 border-emerald-200 text-emerald-700 bg-emerald-50/40 hover:bg-emerald-100/60"
-              title="Toggle Flutter Mobile Simulation Frame"
-            >
-              {viewMode === "flutter-mobile" ? (
-                <>
-                  <Monitor className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Web Layout</span>
-                </>
-              ) : (
-                <>
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Flutter APK Frame</span>
-                </>
-              )}
-            </Button>
-
             {/* Notification Bell */}
             <div className="relative">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowNotifDropdown(!showNotifDropdown)}
-                className="relative h-8 w-8 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50"
+                className="relative h-9 w-9 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-5 h-5" />
                 {notifications.length > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-emerald-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center animate-pulse">
-                    {notifications.length}
-                  </span>
+                  <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-emerald-600 rounded-full ring-2 ring-white animate-pulse" />
                 )}
               </Button>
 
               {/* Notifications Dropdown Modal */}
               {showNotifDropdown && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-emerald-100 rounded-xl shadow-xl z-50 p-3 animate-in fade-in slide-in-from-top-2">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-emerald-100 rounded-2xl shadow-xl z-50 p-3 animate-in fade-in slide-in-from-top-2">
                   <div className="flex items-center justify-between pb-2 border-b border-emerald-100">
                     <div className="flex items-center space-x-1.5">
                       <Bell className="w-4 h-4 text-emerald-600" />
@@ -193,12 +152,38 @@ export const Navbar: React.FC = () => {
                       ))
                     )}
                   </div>
+
+                  <div className="pt-2 mt-2 border-t border-emerald-50 flex items-center justify-between text-xs text-slate-500">
+                    <button
+                      onClick={() => {
+                        setShowNotifDropdown(false);
+                        setShowSupabaseModal(true);
+                      }}
+                      className="hover:text-emerald-700 font-medium flex items-center gap-1"
+                    >
+                      <Database className="w-3 h-3 text-[#0A6640]" />
+                      Supabase Cloud DB
+                    </button>
+                    <button
+                      onClick={logout}
+                      className="text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1"
+                    >
+                      <LogOut className="w-3 h-3" />
+                      Log out
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Supabase Config & Status Modal */}
+      <SupabaseConfigModal
+        isOpen={showSupabaseModal}
+        onClose={() => setShowSupabaseModal(false)}
+      />
     </header>
   );
 };

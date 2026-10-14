@@ -29,7 +29,8 @@ export const DoctorWorkspaceHeader: React.FC<{
   activePatient: AuthorizedPatientRecord;
   onSelectPatient: (pat: AuthorizedPatientRecord) => void;
   onRequestAccess: (abhaOrName: string) => void;
-}> = ({ patients, activePatient, onSelectPatient, onRequestAccess }) => {
+  onOpenAiHistory?: () => void;
+}> = ({ patients, activePatient, onSelectPatient, onRequestAccess, onOpenAiHistory }) => {
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [requestAbhaInput, setRequestAbhaInput] = useState("");
@@ -133,6 +134,17 @@ export const DoctorWorkspaceHeader: React.FC<{
             <span className="text-[10px] text-slate-500 uppercase font-semibold block">Consent Valid Until</span>
             <span className="text-xs font-mono font-bold text-emerald-800">{activePatient.accessGrantedUntil}</span>
           </div>
+
+          {onOpenAiHistory && (
+            <Button
+              size="sm"
+              onClick={onOpenAiHistory}
+              className="h-8 px-3 text-xs bg-[#E6F4EA] hover:bg-[#D4EDDA] border border-[#A8D5B5] text-[#0A6640] font-bold shadow-xs flex items-center space-x-1"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI History Query</span>
+            </Button>
+          )}
 
           <Button
             size="sm"

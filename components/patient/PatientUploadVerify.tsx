@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CLINICAL_REPORT_CATALOG } from "@/lib/clinicalReportCatalog";
+import { RISHITH_PERSONAL_REPORTS } from "@/lib/patientPersonalReports";
 import { evaluateReportTriage } from "@/lib/patientAiEngine";
 import { ExtractedBiomarker, RealClinicalReportDoc } from "@/types/patientAi";
 
@@ -36,22 +36,21 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(2);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Active Document from the 12 PDF datasets
+  // Active Document from Rishith S Gowda's verified records
   const activeDoc: RealClinicalReportDoc =
-    CLINICAL_REPORT_CATALOG.find((d) => d.id === activeClinicalDocId) ||
-    CLINICAL_REPORT_CATALOG[0];
+    RISHITH_PERSONAL_REPORTS.find((d) => d.id === activeClinicalDocId) ||
+    RISHITH_PERSONAL_REPORTS[0];
 
   // Editable rows derived from active document
   const [rows, setRows] = useState<ExtractedBiomarker[]>(activeDoc.investigations);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editValue, setEditValue] = useState("");
-  const [filterSeverity, setFilterSeverity] = useState<"all" | "critical" | "attention" | "under_control">("all");
 
   // Sync rows when activeDoc changes
   useEffect(() => {
     setRows(activeDoc.investigations);
     setEditingIndex(null);
-  }, [activeClinicalDocId]);
+  }, [activeClinicalDocId, activeDoc]);
 
   const showNotice = (msg: string) => {
     setSuccessToast(msg);
@@ -60,14 +59,14 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
 
   const handleSelectDocument = (docId: string) => {
     setActiveClinicalDocId(docId);
-    const selected = CLINICAL_REPORT_CATALOG.find((d) => d.id === docId);
+    const selected = RISHITH_PERSONAL_REPORTS.find((d) => d.id === docId);
     if (selected) {
       if (selected.triage.severity === "critical_assistance") {
-        showNotice(`Loaded ${selected.patientName}: CRITICAL ALERT detected! Emergency guidance active.`);
+        showNotice(`Loaded ${selected.pdfFileName}: CRITICAL ALERT detected! Emergency guidance active.`);
       } else if (selected.triage.severity === "requires_attention") {
-        showNotice(`Loaded ${selected.patientName}: Requires doctor attention for elevated markers.`);
+        showNotice(`Loaded ${selected.pdfFileName}: Requires doctor attention for elevated markers.`);
       } else {
-        showNotice(`Loaded ${selected.patientName}: Data is under control. All parameters safe.`);
+        showNotice(`Loaded ${selected.pdfFileName}: Data is under control. All parameters safe.`);
       }
     }
   };
@@ -104,14 +103,6 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
   const isCritical = activeDoc.triage.severity === "critical_assistance";
   const isAttention = activeDoc.triage.severity === "requires_attention";
   const isUnderControl = activeDoc.triage.severity === "under_control";
-
-  // Filtered list of documents for quick-loader
-  const filteredCatalog = CLINICAL_REPORT_CATALOG.filter((doc) => {
-    if (filterSeverity === "critical") return doc.triage.severity === "critical_assistance";
-    if (filterSeverity === "attention") return doc.triage.severity === "requires_attention";
-    if (filterSeverity === "under_control") return doc.triage.severity === "under_control";
-    return true;
-  });
 
   return (
     <div className="space-y-6">
@@ -181,82 +172,45 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
       )}
 
       {/* =========================================================================
-          SECTION 1: 12 REAL HOSPITAL PDF DATASETS QUICK-LOADER BANNER
+          SECTION 1: RISHITH S GOWDA PERSONAL HEALTH RECORDS SELECTOR
       ========================================================================= */}
       <div className="bg-white rounded-2xl border border-[#D9E5DE] p-4 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#0A6640]" />
             <h3 className="text-xs font-bold text-[#142B21] tracking-wider uppercase">
-              12 Real Hospital PDF Datasets · Test AI Severity Triage
+              Rishith S Gowda · Personal Diagnostic Reports ({RISHITH_PERSONAL_REPORTS.length})
             </h3>
           </div>
-          {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-            <button
-              onClick={() => setFilterSeverity("all")}
-              className={`px-2.5 py-1 rounded-lg transition-colors ${
-                filterSeverity === "all"
-                  ? "bg-[#142B21] text-white"
-                  : "bg-[#F2F7F4] text-[#5C7367] hover:text-[#142B21]"
-              }`}
-            >
-              All 12 Reports
-            </button>
-            <button
-              onClick={() => setFilterSeverity("critical")}
-              className={`px-2.5 py-1 rounded-lg transition-colors ${
-                filterSeverity === "critical"
-                  ? "bg-[#C53030] text-white"
-                  : "bg-[#FDE8E8] text-[#C53030] hover:bg-[#FCD9BD]"
-              }`}
-            >
-              Critical Cases ({CLINICAL_REPORT_CATALOG.filter((d) => d.triage.severity === "critical_assistance").length})
-            </button>
-            <button
-              onClick={() => setFilterSeverity("attention")}
-              className={`px-2.5 py-1 rounded-lg transition-colors ${
-                filterSeverity === "attention"
-                  ? "bg-[#D69E2E] text-white"
-                  : "bg-[#FEFCBF] text-[#744210] hover:bg-[#F6E05E]"
-              }`}
-            >
-              Attention ({CLINICAL_REPORT_CATALOG.filter((d) => d.triage.severity === "requires_attention").length})
-            </button>
-            <button
-              onClick={() => setFilterSeverity("under_control")}
-              className={`px-2.5 py-1 rounded-lg transition-colors ${
-                filterSeverity === "under_control"
-                  ? "bg-[#0A6640] text-white"
-                  : "bg-[#E6F4EA] text-[#0A6640] hover:bg-[#C6F6D5]"
-              }`}
-            >
-              Under Control ({CLINICAL_REPORT_CATALOG.filter((d) => d.triage.severity === "under_control").length})
-            </button>
-          </div>
+          <span className="text-[11px] text-[#5C7367] font-medium">
+            ABHA: <strong className="text-[#142B21]">91-5366-3824-6028</strong> · 91536638246028@abdm
+          </span>
         </div>
 
-        {/* Scrollable Document Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto pr-1">
-          {filteredCatalog.map((doc) => {
-            const isDocSelected = doc.id === activeClinicalDocId;
-            const isDocCritical = doc.triage.severity === "critical_assistance";
+        {/* Document Cards for Rishith S Gowda */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {RISHITH_PERSONAL_REPORTS.map((doc) => {
+            const isDocSelected = doc.id === activeDoc.id;
             const isDocAttention = doc.triage.severity === "requires_attention";
+            const isDocCritical = doc.triage.severity === "critical_assistance";
 
             return (
               <div
                 key={doc.id}
                 onClick={() => handleSelectDocument(doc.id)}
-                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
                   isDocSelected
                     ? "border-[#0A6640] bg-[#F7FAF8] ring-2 ring-[#0A6640]/20 shadow-xs"
                     : "border-[#E6EBE8] bg-white hover:border-[#A8D5B5] hover:bg-[#F9FCFA]"
                 }`}
               >
                 <div className="flex items-start justify-between gap-1 mb-1.5">
-                  <span className="font-bold text-xs text-[#142B21] truncate block">
-                    {doc.patientName}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <FileText className={`w-4 h-4 ${isDocSelected ? "text-[#0A6640]" : "text-[#5C7367]"}`} />
+                    <span className="font-bold text-xs text-[#142B21] truncate block">
+                      {doc.pdfFileName}
+                    </span>
+                  </div>
                   <Badge
                     className={`text-[9px] px-1.5 py-0 shrink-0 font-bold ${
                       isDocCritical
@@ -266,14 +220,14 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
                         : "bg-[#E6F4EA] text-[#0A6640] border-[#A8D5B5]"
                     }`}
                   >
-                    {isDocCritical ? "Critical" : isDocAttention ? "Attention" : "Under Control"}
+                    {isDocCritical ? "Critical" : isDocAttention ? "Requires Attention" : "Under Control"}
                   </Badge>
                 </div>
-                <p className="text-[10px] text-[#5C7367] line-clamp-1">
-                  {doc.pdfFileName}
+                <p className="text-[11px] text-[#5C7367]">
+                  {doc.hospitalName} · {doc.admissionDate}
                 </p>
-                <p className="text-[10.5px] font-medium text-[#2B3F35] mt-1 line-clamp-1">
-                  {doc.finalDiagnosis.split("\n")[0].replace(/^\d+\.\s*/, "")}
+                <p className="text-[11px] font-medium text-[#2B3F35] mt-1 line-clamp-1">
+                  {doc.finalDiagnosis}
                 </p>
               </div>
             );

@@ -28,6 +28,7 @@ import {
   User,
   Sliders,
   ExternalLink,
+  LogOut,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -59,6 +60,7 @@ export const EmeraldAppShell: React.FC = () => {
     patient,
     notifications,
     dismissNotification,
+    logout,
   } = useGlobalState();
 
   // Active section per role
@@ -133,22 +135,22 @@ export const EmeraldAppShell: React.FC = () => {
   // User avatar metadata
   const userMetadata = {
     patient: {
-      initials: "PS",
-      name: "Priya Sharma",
+      initials: "RG",
+      name: "Rishith S Gowda",
       roleLabel: "Patient portal",
-      portalCode: "P3 P4 P5 P7",
+      portalCode: "ABHA: 91-5366-3824-6028",
       avatarBg: "bg-[#E6F4EA] text-[#0A6640] border-[#A8D5B5]",
     },
     doctor: {
-      initials: "DR",
-      name: "Dr. Rao",
+      initials: "ES",
+      name: "Dr. Evelyn Sterling",
       roleLabel: "Doctor portal",
       portalCode: "Verified · D2 to D10",
       avatarBg: "bg-[#EBF3FE] text-[#1B57A6] border-[#B3D1FF]",
     },
     hospital: {
-      initials: "AD",
-      name: "Ops Admin",
+      initials: "HA",
+      name: "Atreum Hospital Admin",
       roleLabel: "Admin portal",
       portalCode: "A1 to A15",
       avatarBg: "bg-[#FFF8E6] text-[#8C5D00] border-[#FFE08A]",
@@ -210,13 +212,22 @@ export const EmeraldAppShell: React.FC = () => {
         </nav>
 
         {/* Role Portal Indicator at Bottom matching PDF */}
-        <div className="p-4 pb-8 border-t border-[#E6EBE8] bg-[#F7FAF8]">
-          <div className="text-xs font-bold text-[#142B21]">
-            {userMetadata.name}
+        <div className="p-4 pb-8 border-t border-[#E6EBE8] bg-[#F7FAF8] flex items-center justify-between">
+          <div>
+            <div className="text-xs font-bold text-[#142B21]">
+              {userMetadata.name}
+            </div>
+            <div className="text-[11px] text-[#5C7367] mt-0.5">
+              {userMetadata.roleLabel} · {userMetadata.portalCode}
+            </div>
           </div>
-          <div className="text-[11px] text-[#5C7367] mt-0.5">
-            {userMetadata.roleLabel} · {userMetadata.portalCode}
-          </div>
+          <button
+            onClick={logout}
+            className="text-[#5C7367] hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+            title="Log Out to Switch Account"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
 
@@ -255,56 +266,22 @@ export const EmeraldAppShell: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick Role Switcher Pills + Notification Bell + User Avatar */}
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            {/* Quick 1-click Role Selector */}
-            <div className="hidden md:flex items-center bg-[#F2F7F4] p-1 rounded-xl border border-[#D9E5DE] text-xs font-semibold">
-              <button
-                onClick={() => setRole("patient")}
-                className={`px-2.5 py-1 rounded-lg transition-all ${
-                  role === "patient"
-                    ? "bg-[#0A6640] text-white shadow-xs"
-                    : "text-[#4A6357] hover:text-[#142B21]"
-                }`}
-              >
-                Patient
-              </button>
-              <button
-                onClick={() => setRole("doctor")}
-                className={`px-2.5 py-1 rounded-lg transition-all ${
-                  role === "doctor"
-                    ? "bg-[#0A6640] text-white shadow-xs"
-                    : "text-[#4A6357] hover:text-[#142B21]"
-                }`}
-              >
-                Doctor
-              </button>
-              <button
-                onClick={() => setRole("hospital")}
-                className={`px-2.5 py-1 rounded-lg transition-all ${
-                  role === "hospital"
-                    ? "bg-[#0A6640] text-white shadow-xs"
-                    : "text-[#4A6357] hover:text-[#142B21]"
-                }`}
-              >
-                Admin
-              </button>
-            </div>
-
+          {/* Header Action Tools: Only Notification Bell */}
+          <div className="flex items-center space-x-2">
             {/* Notification Bell */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifMenu(!showNotifMenu)}
                 className="p-2 text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4] rounded-xl relative transition-colors"
-                title="Notifications"
+                title="System Notifications"
               >
-                <Bell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0A6640]" />
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0A6640] ring-2 ring-white animate-pulse" />
               </button>
 
               {/* Notification Popover */}
               {showNotifMenu && (
-                <div className="absolute right-0 mt-2 w-80 bg-white border border-[#E6EBE8] rounded-2xl shadow-lg p-3 z-50 text-xs">
+                <div className="absolute right-0 mt-2 w-80 bg-white border border-[#E6EBE8] rounded-2xl shadow-xl p-3 z-50 text-xs">
                   <div className="flex items-center justify-between pb-2 border-b border-[#F2F7F4] font-bold text-[#142B21]">
                     <span>Notifications</span>
                     <span className="text-[10px] text-[#0A6640] font-normal">
@@ -312,118 +289,24 @@ export const EmeraldAppShell: React.FC = () => {
                     </span>
                   </div>
                   <div className="divide-y divide-[#F2F7F4] max-h-60 overflow-y-auto">
-                    {notifications.slice(0, 4).map((n: any) => (
-                      <div key={n.id} className="py-2 space-y-1">
-                        <div className="font-semibold text-[#142B21]">
-                          {n.title}
+                    {notifications.length === 0 ? (
+                      <p className="text-[#5C7367] text-center py-4 text-xs">No new notifications</p>
+                    ) : (
+                      notifications.slice(0, 5).map((n: any) => (
+                        <div key={n.id} className="py-2 space-y-1">
+                          <div className="font-semibold text-[#142B21]">
+                            {n.title}
+                          </div>
+                          <div className="text-[#5C7367] text-[11px]">
+                            {n.message}
+                          </div>
+                          <div className="text-[10px] text-[#738C7E]">
+                            {n.time}
+                          </div>
                         </div>
-                        <div className="text-[#5C7367] text-[11px]">
-                          {n.message}
-                        </div>
-                        <div className="text-[10px] text-[#738C7E]">
-                          {n.time}
-                        </div>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Profile Avatar Pill */}
-            <div className="relative">
-              <button
-                onClick={() => setShowRoleDropdown(!showRoleDropdown)}
-                className="flex items-center space-x-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-[#F7FAF8] hover:bg-[#EEF6F1] border border-[#D9E5DE] transition-colors"
-              >
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs border ${userMetadata.avatarBg}`}
-                >
-                  {userMetadata.initials}
-                </div>
-                <div className="text-left hidden sm:block">
-                  <div className="text-xs font-bold text-[#142B21] leading-none">
-                    {userMetadata.name}
-                  </div>
-                  <div className="text-[10px] text-[#5C7367] leading-none mt-0.5">
-                    {userMetadata.roleLabel}
-                  </div>
-                </div>
-                <ChevronDown className="w-3.5 h-3.5 text-[#5C7367]" />
-              </button>
-
-              {/* Role Switcher Menu */}
-              {showRoleDropdown && (
-                <div className="absolute right-0 mt-2 w-64 bg-white border border-[#E6EBE8] rounded-2xl shadow-lg p-2 z-50 text-xs">
-                  <div className="px-2 py-1 text-[11px] font-bold text-[#5C7367] uppercase tracking-wider">
-                    Switch Workspace Role
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setRole("patient");
-                      setShowRoleDropdown(false);
-                    }}
-                    className={`w-full flex items-center space-x-2.5 p-2 rounded-xl text-left transition-colors ${
-                      role === "patient"
-                        ? "bg-[#E6F4EA] text-[#0A6640] font-bold"
-                        : "hover:bg-[#F2F7F4] text-[#142B21]"
-                    }`}
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-[#E6F4EA] text-[#0A6640] border border-[#A8D5B5] flex items-center justify-center font-bold text-xs">
-                      PS
-                    </div>
-                    <div>
-                      <div>Patient: Priya Sharma</div>
-                      <div className="text-[10px] text-[#5C7367]">
-                        Upload, Trends & Vitals Record
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setRole("doctor");
-                      setShowRoleDropdown(false);
-                    }}
-                    className={`w-full flex items-center space-x-2.5 p-2 rounded-xl text-left transition-colors ${
-                      role === "doctor"
-                        ? "bg-[#EBF3FE] text-[#1B57A6] font-bold"
-                        : "hover:bg-[#F2F7F4] text-[#142B21]"
-                    }`}
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-[#EBF3FE] text-[#1B57A6] border border-[#B3D1FF] flex items-center justify-center font-bold text-xs">
-                      DR
-                    </div>
-                    <div>
-                      <div>Doctor: Dr. Rao</div>
-                      <div className="text-[10px] text-[#5C7367]">
-                        Clinical Review, Intake & SOAP Notes
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setRole("hospital");
-                      setShowRoleDropdown(false);
-                    }}
-                    className={`w-full flex items-center space-x-2.5 p-2 rounded-xl text-left transition-colors ${
-                      role === "hospital"
-                        ? "bg-[#FFF8E6] text-[#8C5D00] font-bold"
-                        : "hover:bg-[#F2F7F4] text-[#142B21]"
-                    }`}
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-[#FFF8E6] text-[#8C5D00] border border-[#FFE08A] flex items-center justify-center font-bold text-xs">
-                      AD
-                    </div>
-                    <div>
-                      <div>Admin: Operations</div>
-                      <div className="text-[10px] text-[#5C7367]">
-                        Platform Telemetry, Models & Governance
-                      </div>
-                    </div>
-                  </button>
                 </div>
               )}
             </div>

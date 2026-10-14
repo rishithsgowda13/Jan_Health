@@ -18,6 +18,7 @@ import { DoctorConsultationNotes } from "./DoctorConsultationNotes";
 import { DoctorReviewQueue } from "./DoctorReviewQueue";
 import { DoctorAnalyticsReports } from "./DoctorAnalyticsReports";
 import { DoctorClinicalReview } from "./DoctorClinicalReview";
+import { DoctorClinicalHistoryAI } from "./DoctorClinicalHistoryAI";
 import {
   Stethoscope,
   Users,
@@ -57,9 +58,9 @@ export const DoctorDashboard: React.FC = () => {
     patient,
   } = useGlobalState();
 
-  // Doctor Clinical Sub-Navigation Tabs matching PDF Page 3
+  // Doctor Clinical Sub-Navigation Tabs matching PDF Page 3 + AI History Deep Dive
   const [activeTab, setActiveTab] = useState<
-    "clinicalReview" | "chart" | "aiSummary" | "aiReasoning" | "consultNote" | "alerts" | "analytics"
+    "clinicalReview" | "historyAi" | "chart" | "aiSummary" | "aiReasoning" | "consultNote" | "alerts" | "analytics"
   >("clinicalReview");
 
   // Authorized Patients Roster
@@ -168,6 +169,7 @@ export const DoctorDashboard: React.FC = () => {
         activePatient={activeAuthorizedPatient}
         onSelectPatient={(p: AuthorizedPatientRecord) => setActiveAuthorizedPatient(p)}
         onRequestAccess={handleRequestAccess}
+        onOpenAiHistory={() => setActiveTab("historyAi")}
       />
 
       {/* Doctor Portal Secondary Navigation Bar */}
@@ -183,6 +185,21 @@ export const DoctorDashboard: React.FC = () => {
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
             <span>Clinical Review (Page 3)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("historyAi")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "historyAi"
+                ? "bg-[#0A6640] text-white shadow-xs"
+                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span>AI History Query & Report</span>
+            <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[9px] bg-emerald-100 text-emerald-800 font-extrabold">
+              NEW
+            </span>
           </button>
 
           <button
@@ -276,7 +293,36 @@ export const DoctorDashboard: React.FC = () => {
       </div>
 
       {/* Tab 0: Clinical Review (Exact PDF Page 3) */}
-      {activeTab === "clinicalReview" && <DoctorClinicalReview />}
+      {activeTab === "clinicalReview" && (
+        <DoctorClinicalReview onNavigateToHistoryAi={() => setActiveTab("historyAi")} />
+      )}
+
+      {/* Tab: Doctor AI Medical History Query & Synthesis */}
+      {activeTab === "historyAi" && (
+        <DoctorClinicalHistoryAI
+          activePatient={activeAuthorizedPatient}
+          allPatients={patients}
+          onSelectPatient={(p: AuthorizedPatientRecord) => setActiveAuthorizedPatient(p)}
+          onSendToSoapNote={(reportText: string) => {
+            handleSaveConsultNote({
+              id: `note-${Date.now()}`,
+              patientId: activeAuthorizedPatient.id,
+              patientName: activeAuthorizedPatient.name,
+              date: "Today",
+              doctorName: "Dr. Evelyn Sterling",
+              historyOfPresentIllness: activeAuthorizedPatient.chiefComplaint,
+              physicalExamination: "Vitals stable, examined in OPD",
+              clinicalAssessment: reportText,
+              planAndRx: "Follow-up BMP and electrolyte surveillance in 14 days.",
+              patientFriendlySummary: "Comprehensive clinical report shared and documented.",
+              status: "Clinician Approved",
+              aiGeneratedAssisted: true,
+              reviewedByClinician: true,
+            });
+            setActiveTab("consultNote");
+          }}
+        />
+      )}
 
       {/* Tab 1: Primary Patient EHR & OPD Queue */}
       {activeTab === "chart" && (

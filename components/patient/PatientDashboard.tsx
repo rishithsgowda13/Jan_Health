@@ -8,106 +8,163 @@ import { LabPanelsBiomarkers } from "./LabPanelsBiomarkers";
 import { PatientHeaderHero } from "./PatientHeaderHero";
 import { LongitudinalCharts } from "./LongitudinalCharts";
 import { AccountProfileModal } from "./AccountProfileModal";
+import { PatientProfileAndHistory } from "./PatientProfileAndHistory";
+import { PatientHomeView } from "./PatientHomeView";
 import {
-  FileText,
-  Activity,
+  Home,
+  User,
   UploadCloud,
   Share2,
-  User,
   Sliders,
   CheckCircle2,
+  Clock,
+  Sparkles,
+  Heart,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export const PatientDashboard: React.FC = () => {
   const { patient } = useGlobalState();
-  // PDF layout sub-navigation matching Page 1 & Page 2:
-  // "upload-verify": PDF Page 1 (Upload and verify reports)
-  // "trends-share": PDF Page 2 (Understand, track and share)
-  // "panels": Collapsible Biomarkers & Gauges (Original detailed view)
-  const [activeTab, setActiveTab] = useState<"upload-verify" | "trends-share" | "panels">("upload-verify");
+  // Navigation tabs matching JAN HEALTH Emerald Theme:
+  // "health_profile": Health profile with Source Labels & 9-card matrix for Rishith S Gowda
+  // "home": Patient Home with top stats, needs attention, and recent reports
+  // "upload_verify": Upload & verify lab reports
+  // "trends_insights": Longitudinal trends, sharing and AI insight cards
+  // "panels": Detailed biomarker dials and multi-year trajectory charts
+  const [activeTab, setActiveTab] = useState<
+    "health_profile" | "home" | "upload_verify" | "trends_insights" | "panels"
+  >("health_profile");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16">
-      {/* Emerald Patient Portal Sub-Navigation Tabs */}
-      <div className="bg-white rounded-2xl border border-[#E6EBE8] p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-['IBM_Plex_Sans',sans-serif]">
+      {/* Emerald Patient Portal Navigation Tabs (matching JAN HEALTH Emerald Theme) */}
+      <div className="bg-white rounded-2xl border border-[#CFE8DB] p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1">
           <button
-            onClick={() => setActiveTab("upload-verify")}
+            onClick={() => setActiveTab("health_profile")}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === "upload-verify"
-                ? "bg-[#0A6640] text-white shadow-xs"
-                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+              activeTab === "health_profile"
+                ? "bg-[#059669] text-white shadow-xs"
+                : "text-[#4B6358] hover:text-[#0B2B20] hover:bg-[#F2FAF6]"
             }`}
           >
-            <UploadCloud className="w-3.5 h-3.5" />
-            <span>Upload & Verify (Page 1)</span>
+            <User className="w-3.5 h-3.5" />
+            <span>Health Profile & Past History</span>
+            <span className="text-[10px] bg-white/20 text-white px-1.5 py-0.2 rounded font-bold">
+              Rishith S Gowda
+            </span>
           </button>
 
           <button
-            onClick={() => setActiveTab("trends-share")}
+            onClick={() => setActiveTab("home")}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === "trends-share"
-                ? "bg-[#0A6640] text-white shadow-xs"
-                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+              activeTab === "home"
+                ? "bg-[#059669] text-white shadow-xs"
+                : "text-[#4B6358] hover:text-[#0B2B20] hover:bg-[#F2FAF6]"
+            }`}
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Patient Home</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("upload_verify")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "upload_verify"
+                ? "bg-[#059669] text-white shadow-xs"
+                : "text-[#4B6358] hover:text-[#0B2B20] hover:bg-[#F2FAF6]"
+            }`}
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>Upload & Verify</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("trends_insights")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "trends_insights"
+                ? "bg-[#059669] text-white shadow-xs"
+                : "text-[#4B6358] hover:text-[#0B2B20] hover:bg-[#F2FAF6]"
             }`}
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>Understand, Track & Share (Page 2)</span>
+            <span>Trends, Track & Share</span>
           </button>
 
           <button
             onClick={() => setActiveTab("panels")}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === "panels"
-                ? "bg-[#0A6640] text-white shadow-xs"
-                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+                ? "bg-[#059669] text-white shadow-xs"
+                : "text-[#4B6358] hover:text-[#0B2B20] hover:bg-[#F2FAF6]"
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            <span>Biomarker Panels & Vitals</span>
+            <span>Biomarkers & Vitals Gauges</span>
           </button>
         </div>
 
         {/* Profile Pill */}
         <div className="flex items-center space-x-2 px-2">
           <button
-            onClick={() => setShowProfileModal(true)}
-            className="flex items-center space-x-2 text-xs font-semibold text-[#142B21] hover:text-[#0A6640] bg-[#F2F7F4] hover:bg-[#E6F4EA] px-3 py-1.5 rounded-xl border border-[#D9E5DE] transition-colors"
+            onClick={() => setActiveTab("health_profile")}
+            className={`flex items-center space-x-2 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-colors ${
+              activeTab === "health_profile"
+                ? "bg-[#D1FAE5] text-[#047857] border-[#A8D5B5]"
+                : "text-[#0B2B20] hover:text-[#047857] bg-[#F2FAF6] hover:bg-[#D1FAE5] border-[#CFE8DB]"
+            }`}
           >
-            <User className="w-3.5 h-3.5 text-[#0A6640]" />
+            <div className="w-5 h-5 rounded-full bg-[#059669] text-white flex items-center justify-center font-bold text-[10px]">
+              RG
+            </div>
             <span>{patient.name}</span>
-            <Badge variant="brand" className="text-[10px] py-0 px-1.5 bg-[#0A6640]">
+            <Badge variant="brand" className="text-[10px] py-0 px-1.5 bg-[#047857] text-white">
               ABHA
             </Badge>
           </button>
         </div>
       </div>
 
-      {/* Tab 1: Upload & Verify (Exact PDF Page 1) */}
-      {activeTab === "upload-verify" && (
-        <PatientUploadVerify onGoToTrends={() => setActiveTab("trends-share")} />
+      {/* Tab 1: Health Profile & Past Medical History for Rishith S Gowda */}
+      {activeTab === "health_profile" && <PatientProfileAndHistory />}
+
+      {/* Tab 2: Patient Home View (Good morning, stats, needs attention, recent reports) */}
+      {activeTab === "home" && (
+        <PatientHomeView
+          onNavigateTab={(tab) => {
+            if (tab === "health_profile") setActiveTab("health_profile");
+            else if (tab === "upload_verify") setActiveTab("upload_verify");
+            else if (tab === "trends_insights" || tab === "sharing_export") setActiveTab("trends_insights");
+            else setActiveTab("panels");
+          }}
+        />
       )}
 
-      {/* Tab 2: Understand, Track and Share (Exact PDF Page 2) */}
-      {activeTab === "trends-share" && <PatientUnderstandShare />}
+      {/* Tab 3: Upload & Verify Reports */}
+      {activeTab === "upload_verify" && (
+        <PatientUploadVerify onGoToTrends={() => setActiveTab("trends_insights")} />
+      )}
 
-      {/* Tab 3: Detailed Biomarker Gauges & Multi-Year Curves */}
+      {/* Tab 4: Understand, Track and Share */}
+      {activeTab === "trends_insights" && <PatientUnderstandShare />}
+
+      {/* Tab 5: Detailed Biomarker Gauges & Multi-Year Curves */}
       {activeTab === "panels" && (
         <div className="space-y-6">
           <PatientHeaderHero
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             onOpenProfile={() => setShowProfileModal(true)}
-            onOpenAppointmentPrep={() => setActiveTab("trends-share")}
+            onOpenAppointmentPrep={() => setActiveTab("trends_insights")}
           />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-8">
               <LabPanelsBiomarkers
                 searchQuery={searchQuery}
-                onOpenChatWithQuery={() => setActiveTab("trends-share")}
+                onOpenChatWithQuery={() => setActiveTab("trends_insights")}
               />
             </div>
             <div className="lg:col-span-4">

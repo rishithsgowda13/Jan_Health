@@ -27,7 +27,9 @@ interface ReviewRow {
   status: "Verify" | "Review" | "Verified";
 }
 
-export const DoctorClinicalReview: React.FC = () => {
+export const DoctorClinicalReview: React.FC<{ onNavigateToHistoryAi?: () => void }> = ({
+  onNavigateToHistoryAi,
+}) => {
   const [activeQueueItem, setActiveQueueItem] = useState("P. Sharma");
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -413,11 +415,20 @@ export const DoctorClinicalReview: React.FC = () => {
             <p className="text-xs text-[#2B3F35] leading-relaxed">
               Differential considerations, not diagnoses. Evidence: [guideline, year]. Record vs external evidence labeled.
             </p>
-            <div className="pt-1">
+            <div className="pt-1 flex items-center justify-between">
               <span className="text-[10px] font-semibold text-[#1B57A6] bg-[#EBF3FE] px-2 py-0.5 rounded">
                 AI-generated
               </span>
             </div>
+            {onNavigateToHistoryAi && (
+              <button
+                onClick={onNavigateToHistoryAi}
+                className="w-full mt-2 flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl bg-[#E6F4EA] hover:bg-[#D4EDDA] text-[#0A6640] text-xs font-bold border border-[#A8D5B5] transition-all shadow-xs"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Deep Dive into Medical History with AI →</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
