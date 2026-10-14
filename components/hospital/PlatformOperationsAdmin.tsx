@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import * as React from "react";
+import { useState } from "react";
 import { useGlobalState } from "@/GlobalStateContext";
 import {
   Activity,
@@ -17,9 +18,26 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ModelTrainingStudio } from "./ModelTrainingStudio";
+
+interface ModelStageItem {
+  version: string;
+  stage: string;
+  canRollback?: boolean;
+  canApprove?: boolean;
+  canDisable?: boolean;
+  status?: string;
+}
+
+interface ModelStagesState {
+  ocr: ModelStageItem;
+  extraction: ModelStageItem;
+  explainer: ModelStageItem;
+  forecast: ModelStageItem;
+}
 
 export const PlatformOperationsAdmin: React.FC = () => {
-  const [modelStages, setModelStages] = useState({
+  const [modelStages, setModelStages] = useState<ModelStagesState>({
     ocr: { version: "v[1.4]", stage: "Production", canRollback: true },
     extraction: { version: "v[2.0]", stage: "Staging", canApprove: true },
     explainer: { version: "v[3]", stage: "Production", canDisable: true },
@@ -34,10 +52,23 @@ export const PlatformOperationsAdmin: React.FC = () => {
   });
 
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [showTrainingStudio, setShowTrainingStudio] = useState<boolean>(false);
 
   const showNotice = (msg: string) => {
     setStatusNotice(msg);
     setTimeout(() => setStatusNotice(null), 3000);
+  };
+
+  const handleDeployModel = (modelName: string, version: string, stage: "Staging" | "Production") => {
+    setModelStages((prev: ModelStagesState) => ({
+      ...prev,
+      extraction: {
+        version: version,
+        stage: stage,
+        canApprove: stage === "Staging",
+      },
+    }));
+    showNotice(`AI Model Registry updated: ${modelName} ${version} deployed to ${stage}.`);
   };
 
   return (
@@ -52,10 +83,27 @@ export const PlatformOperationsAdmin: React.FC = () => {
             Users, data pipeline, AI quality and audit
           </p>
         </div>
-        <div className="text-xs text-[#5C7367]">
-          Admin portal · A1 to A15
+        <div className="flex items-center space-x-3 text-xs text-[#5C7367]">
+          <button
+            onClick={() => setShowTrainingStudio(!showTrainingStudio)}
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#E6F4EA] hover:bg-[#D4EDDA] text-[#0A6640] font-bold border border-[#A8D5B5] transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{showTrainingStudio ? "Close Studio" : "Model Training Studio"}</span>
+          </button>
+          <span>Admin portal · A1 to A15</span>
         </div>
       </div>
+
+      {/* Model Training Studio (Modal / Expanded Section) */}
+      {showTrainingStudio && (
+        <div className="bg-white rounded-3xl p-6 border-2 border-[#A8D5B5] shadow-lg animate-in fade-in slide-in-from-top-4 duration-200">
+          <ModelTrainingStudio
+            onClose={() => setShowTrainingStudio(false)}
+            onDeployToRegistry={handleDeployModel}
+          />
+        </div>
+      )}
 
       {statusNotice && (
         <div className="bg-[#E6F4EA] border border-[#A8D5B5] text-[#0A6640] text-xs font-medium px-4 py-2.5 rounded-xl flex items-center justify-between">
@@ -96,9 +144,17 @@ export const PlatformOperationsAdmin: React.FC = () => {
         <div className="lg:col-span-5 space-y-5">
           {/* AI Model Registry Card */}
           <div className="bg-white rounded-2xl border border-[#E6EBE8] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3">
-            <h2 className="text-xs font-bold text-[#5C7367] tracking-wider uppercase">
-              AI Model Registry
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold text-[#5C7367] tracking-wider uppercase">
+                AI Model Registry
+              </h2>
+              <button
+                onClick={() => setShowTrainingStudio(true)}
+                className="text-xs font-bold text-[#0A6640] hover:text-[#085233] hover:underline flex items-center space-x-1"
+              >
+                <span>+ Train New Model</span>
+              </button>
+            </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">

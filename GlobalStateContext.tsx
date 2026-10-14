@@ -80,6 +80,8 @@ interface GlobalStateContextType {
   requestDataExport: () => void;
   deletionRequested: boolean;
   requestDataDeletion: () => void;
+  activeClinicalDocId: string;
+  setActiveClinicalDocId: (id: string) => void;
 }
 
 const GlobalStateContext = createContext<GlobalStateContextType | undefined>(undefined);
@@ -101,6 +103,7 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [hospital, setHospital] = useState(initialHospital);
   const [exportRequested, setExportRequested] = useState(false);
   const [deletionRequested, setDeletionRequested] = useState(false);
+  const [activeClinicalDocId, setActiveClinicalDocId] = useState<string>("dundamma_dka");
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([
     {
@@ -459,6 +462,8 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
         requestDataExport,
         deletionRequested,
         requestDataDeletion,
+        activeClinicalDocId,
+        setActiveClinicalDocId,
       }}
     >
       {children}
