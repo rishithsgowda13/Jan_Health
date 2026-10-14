@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PatientReportRequests } from "./PatientReportRequests";
 
 export const PatientProfileAndHistory: React.FC = () => {
   const { patient, updatePatientProfile, requestDataExport, exportRequested } = useGlobalState();
@@ -95,14 +96,16 @@ export const PatientProfileAndHistory: React.FC = () => {
   ]);
 
   const [timelineItems, setTimelineItems] = useState([
-    { title: "Laparoscopic Appendectomy", date: "Sep 2018" },
-    { title: "Adolescent Baseline Metabolic Panel", date: "Oct 2020" },
-    { title: "Perennial Allergic Rhinitis Confirmed", date: "Apr 2021" },
-    { title: "Wisdom Tooth Surgical Extraction", date: "Dec 2022" },
+    { title: "Closed Displaced Fracture of Right Distal Radius (Trauma Cast Applied)", date: "Oct 14, 2026" },
+    { title: "Acute Gastritis Episode with Transient Hyperglycemia (Resolved)", date: "Sep 14, 2026" },
+    { title: "Influenza A Infection with Dehydration & Mild Hypoxemia (Resolved)", date: "Aug 14, 2026" },
+    { title: "Annual Metabolic Assessment & Renal Electrolyte Check", date: "Dec 2024" },
+    { title: "Essential Hypertension (Grade 1) Diagnosed · Telmisartan Initiated", date: "Nov 2024" },
     { title: "Right Ankle Inversion Sprain (Grade II)", date: "May 2023" },
-    { title: "Essential Hypertension (Grade 1) Diagnosed", date: "Nov 2024" },
-    { title: "Acute Viral Bronchitis Episode (Resolved)", date: "Aug 2025" },
-    { title: "Annual Metabolic Assessment & Renal Check", date: "Jan 2026" },
+    { title: "Wisdom Tooth Surgical Extraction", date: "Dec 2022" },
+    { title: "Perennial Allergic Rhinitis Confirmed", date: "Apr 2021" },
+    { title: "Adolescent Baseline Metabolic Panel", date: "Oct 2020" },
+    { title: "Laparoscopic Appendectomy", date: "Sep 2018" },
   ]);
 
   // Handle Add Item Modal
@@ -297,6 +300,12 @@ export const PatientProfileAndHistory: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Doctor Report Upload Requests & Patient Verification (Approve / Deny) */}
+      <PatientReportRequests
+        patientAbhaId={patient.abhaId || "91-5366-3824-6028"}
+        patientName={patient.name}
+      />
 
       {/* SOURCE LABELS BANNER (Exact JAN HEALTH Emerald Theme component) */}
       <div className="bg-white border border-[#CFE8DB] rounded-2xl p-4 shadow-xs">

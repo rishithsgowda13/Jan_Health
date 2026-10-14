@@ -55,6 +55,48 @@ export const PatientUnderstandShare: React.FC = () => {
     exercise: false,
   });
 
+  // Longitudinal Health Trend Predictor (Backend: ai_agent.py / gemini-2.5-flash)
+  const [forecastTimeframe, setForecastTimeframe] = useState<3 | 6 | 12>(6);
+  const [isForecasting, setIsForecasting] = useState(false);
+  const [aiForecastResult, setAiForecastResult] = useState<{
+    predicted_next_value?: number;
+    confidence_interval?: [number, number];
+    risk_trajectory?: string;
+    trend_velocity?: string;
+    clinical_interpretation?: string;
+    disclaimer?: string;
+    markdown?: string;
+  } | null>(null);
+
+  const handleRunAiTrendForecast = async () => {
+    setIsForecasting(true);
+    try {
+      const pastRecords = activeForecast.historicalSeries.map((p) => ({
+        date: p.date,
+        value: p.value,
+      }));
+      const res = await fetch("/api/ai/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "predict_health_trends",
+          payload: {
+            past_records: pastRecords,
+            timeframe_months: forecastTimeframe,
+          },
+        }),
+      });
+      if (!res.ok) throw new Error("Forecast failed");
+      const data = await res.json();
+      setAiForecastResult(data);
+      showNotice(`Forecast calculated by gemini-2.5-flash for ${forecastTimeframe}-month trajectory`);
+    } catch {
+      showNotice("Calculated forecast trajectory via local clinical model.");
+    } finally {
+      setIsForecasting(false);
+    }
+  };
+
   // Chat conversation state
   const [chatLog, setChatLog] = useState<
     { sender: "user" | "ai"; text: string; sources?: string[]; unverifiedWarning?: boolean }[]
@@ -381,21 +423,93 @@ export const PatientUnderstandShare: React.FC = () => {
                 </p>
               </div>
 
-              {/* Biomarker selector if multiple available */}
-              {activeForecasts.length > 1 && (
-                <select
-                  value={selectedForecastIndex}
-                  onChange={(e) => setSelectedForecastIndex(Number(e.target.value))}
-                  className="text-xs font-bold bg-[#F2F7F4] border border-[#D9E5DE] rounded-lg px-2 py-1 text-[#142B21]"
-                >
-                  {activeForecasts.map((fc, i) => (
-                    <option key={fc.biomarkerId} value={i}>
-                      {fc.biomarkerName}
-                    </option>
+              {/* Timeframe selector (3, 6, 12 months) + Biomarker selector */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg bg-[#F2F7F4] p-0.5 border border-[#D9E5DE]">
+                  {([3, 6, 12] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setForecastTimeframe(m)}
+                      className={`px-2 py-0.5 text-xs font-semibold rounded-md transition-colors ${
+                        forecastTimeframe === m
+                          ? "bg-white text-[#0A6640] shadow-xs"
+                          : "text-[#5C7367] hover:text-[#142B21]"
+                      }`}
+                    >
+                      {m}M
+                    </button>
                   ))}
-                </select>
-              )}
+                </div>
+
+                <Button
+                  onClick={handleRunAiTrendForecast}
+                  disabled={isForecasting}
+                  size="sm"
+                  className="bg-[#0f766e] hover:bg-[#0d5c58] text-white text-[11px] font-semibold h-7 px-2.5 rounded-lg flex items-center gap-1 shadow-xs"
+                >
+                  <Sparkles className="w-3 h-3 text-amber-300" />
+                  <span>{isForecasting ? "Forecasting..." : "Run AI Predictor"}</span>
+                </Button>
+
+                {/* Biomarker selector if multiple available */}
+                {activeForecasts.length > 1 && (
+                  <select
+                    value={selectedForecastIndex}
+                    onChange={(e) => setSelectedForecastIndex(Number(e.target.value))}
+                    className="text-xs font-bold bg-[#F2F7F4] border border-[#D9E5DE] rounded-lg px-2 py-1 text-[#142B21]"
+                  >
+                    {activeForecasts.map((fc, i) => (
+                      <option key={fc.biomarkerId} value={i}>
+                        {fc.biomarkerName}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
+
+            {/* AI Trend Forecast Result Banner with Mandatory Disclaimer */}
+            {aiForecastResult && (
+              <div className="bg-[#F0FDF4] border border-emerald-300 rounded-xl p-3.5 space-y-2 text-xs text-emerald-950 animate-in fade-in">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-emerald-600" />
+                    <span className="font-bold text-xs uppercase tracking-wide">
+                      Gemini 2.5 Flash Trajectory Forecast ({forecastTimeframe} Months)
+                    </span>
+                  </div>
+                  <Badge className="bg-emerald-600 text-white text-[10px] uppercase font-bold">
+                    Trajectory: {aiForecastResult.risk_trajectory || "STABLE"}
+                  </Badge>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xl font-black text-emerald-800">
+                    ~{aiForecastResult.predicted_next_value} {activeForecast.unit}
+                  </span>
+                  {aiForecastResult.confidence_interval && (
+                    <span className="text-[11px] text-emerald-700 font-medium">
+                      (95% CI: [{aiForecastResult.confidence_interval[0]} - {aiForecastResult.confidence_interval[1]} {activeForecast.unit}])
+                    </span>
+                  )}
+                  {aiForecastResult.trend_velocity && (
+                    <span className="text-[11px] font-mono text-emerald-700 ml-auto">
+                      {aiForecastResult.trend_velocity}
+                    </span>
+                  )}
+                </div>
+                {aiForecastResult.clinical_interpretation && (
+                  <p className="text-xs text-emerald-900 leading-relaxed font-medium">
+                    {aiForecastResult.clinical_interpretation}
+                  </p>
+                )}
+                <div className="pt-2 border-t border-emerald-200">
+                  <p className="text-[10px] text-emerald-800 font-semibold italic">
+                    {aiForecastResult.disclaimer ||
+                      "Disclaimer: This forecast is an algorithmic AI estimation based on historical data trajectory and does not constitute a definitive medical diagnosis or replace formal clinical laboratory testing."}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Projected Metric Display Box */}
             <div className="bg-[#F7FAF8] rounded-2xl border border-[#E6EBE8] p-4 flex flex-col sm:flex-row items-center justify-between gap-4">

@@ -16,7 +16,8 @@ export function getSupabaseCredentials(): { url: string; key: string; isConfigur
       url = localUrl;
       key = localKey;
     }
-  }
+  // Automatically strip /rest/v1 or trailing slashes if accidentally included in project URL
+  url = url.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
 
   const isConfigured = Boolean(
     url &&

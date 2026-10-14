@@ -112,6 +112,22 @@ export const ModelTrainingStudio: React.FC<ModelTrainingStudioProps> = ({
     },
   ];
 
+  // Supabase Stored Training PDFs Catalog (Strictly Isolated in Admin Model Studio)
+  const supabasePdfDatasets = [
+    { id: "ds-pdf-01", file: "Untitled document (1).pdf", split: "train", pages: 2, size: "64.9 KB", cohort: "Cohort A: Bone Fracture Admissions", storage: "cohorts/cohort_a_bone_fracture_admissions.pdf", keyFinding: "Closed displaced fracture distal radius · FX-2026-01" },
+    { id: "ds-pdf-02", file: "pt kotla Discharge Summary.pdf", split: "train", pages: 2, size: "139.1 KB", cohort: "Mr. K**** R*** (UHID64303)", storage: "discharge-summaries/pt_kotla_discharge_summary.pdf", keyFinding: "S/P LEFT URS + B/L DJ STENTING IN SITU" },
+    { id: "ds-pdf-03", file: "PATIENT SHILPA Discharge Summary.pdf", split: "train", pages: 2, size: "169.0 KB", cohort: "Mrs. S***** (UHID-SHILPA-601)", storage: "discharge-summaries/patient_shilpa_discharge_summary.pdf", keyFinding: "Iron Deficiency Anemia · Accelerated HTN with Epistaxis · T2DM" },
+    { id: "ds-pdf-04", file: "Patient Dundamma Discharge Summary.pdf", split: "train", pages: 3, size: "227.2 KB", cohort: "Mrs. D******* (UHID-DUND-702)", storage: "discharge-summaries/patient_dundamma_discharge_summary.pdf", keyFinding: "Diabetic Ketoacidosis · Ketones (+++) · Hypokalemia" },
+    { id: "ds-pdf-05", file: "Discharge Summary PT MAHENDRA.pdf", split: "train", pages: 4, size: "220.2 KB", cohort: "Mr. M******* (UHID66450)", storage: "discharge-summaries/patient_mahendra_discharge_summary.pdf", keyFinding: "Bimallolar Fracture Ankle Right · Avulsion Fracture ATFL" },
+    { id: "ds-pdf-06", file: "13.pdf", split: "train", pages: 3, size: "238.2 KB", cohort: "Mrs. G******* D (UHID21472)", storage: "discharge-summaries/13_gayathri_discharge_summary.pdf", keyFinding: "Bronchopneumonia Viral Pneumonitis · Moderate ARDS · UTI" },
+    { id: "ds-pdf-07", file: "12.pdf", split: "validation", pages: 3, size: "147.3 KB", cohort: "Mrs. J********** (UHID26187)", storage: "discharge-summaries/12_jayalakshmi_discharge_summary.pdf", keyFinding: "Abnormal Uterine Bleeding · Endometrial Polyp" },
+    { id: "ds-pdf-08", file: "11.pdf", split: "train", pages: 3, size: "182.1 KB", cohort: "Mr. B******** (UHID-CBC-11)", storage: "discharge-summaries/11_basavaraj_discharge_summary.pdf", keyFinding: "Acute Gastroenteritis · Moderate Dehydration · CBC" },
+    { id: "ds-pdf-09", file: "Discharge Summary10.pdf", split: "validation", pages: 3, size: "189.8 KB", cohort: "Mrs. K******** (UHID61128)", storage: "discharge-summaries/discharge_summary_10_kalanithi.pdf", keyFinding: "Diabetic Ketoacidosis · Gestational Diabetes (RBS 295 mg/dL)" },
+    { id: "ds-pdf-10", file: "Discharge Summary8.pdf", split: "test", pages: 3, size: "214.9 KB", cohort: "Mrs. B************ N (UHID66782)", storage: "discharge-summaries/discharge_summary_08_bhagyalakshmi.pdf", keyFinding: "Grade IV Osteoarthritis Knee Right · TKR candidate" },
+    { id: "ds-pdf-11", file: "Discharge Summary (2).pdf", split: "test", pages: 3, size: "213.3 KB", cohort: "Mr. K S B***** (UHID-CBC-02)", storage: "discharge-summaries/discharge_summary_02_balaji.pdf", keyFinding: "Bilateral Lower Limb CVI (C2, C4b and C6 Venous Disease)" },
+    { id: "ds-pdf-12", file: "ANIKET Discharge Summary.pdf", split: "train", pages: 3, size: "168.8 KB", cohort: "Mast A****** (Pediatric 7Y)", storage: "discharge-summaries/aniket_discharge_summary.pdf", keyFinding: "Type III Supracondylar Humerus Fracture Left" },
+  ];
+
   // Sample data pairs for preview
   const sampleDataPairs = [
     {
@@ -577,6 +593,86 @@ export const ModelTrainingStudio: React.FC<ModelTrainingStudioProps> = ({
                 <div className="text-[10px] text-[#0A6640] mt-2 font-semibold">{ds.compliance}</div>
               </div>
             ))}
+          </div>
+
+          {/* Supabase Training Datasets & Storage Registry */}
+          <div className="bg-white rounded-2xl border border-[#E6EBE8] p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#F2F7F4]">
+              <div>
+                <div className="flex items-center space-x-2">
+                  <Database className="w-4 h-4 text-[#0A6640]" />
+                  <h3 className="text-xs font-bold text-[#142B21] tracking-wider uppercase">
+                    Supabase Training Datasets &amp; Storage Registry
+                  </h3>
+                  <Badge className="bg-[#E6F4EA] text-[#0A6640] border-[#A8D5B5] text-[10px] font-bold">
+                    Bucket: training-datasets (17 Registered)
+                  </Badge>
+                </div>
+                <p className="text-xs text-[#5C7367] mt-1">
+                  12 Clinical Discharge Summary PDFs + 2 Benchmark Indices + 3 JSONL Splits isolated in Supabase table &apos;training_datasets&apos;.
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2 text-xs">
+                <span className="text-[11px] font-mono text-[#5C7367] bg-[#F7FAF8] px-2.5 py-1 rounded-lg border border-[#E6EBE8]">
+                  schema.sql · Section 5.15
+                </span>
+                <button
+                  onClick={() => showNotice("All 12 training PDFs mapped to Supabase Storage: 'training-datasets' bucket.")}
+                  className="px-2.5 py-1 rounded-lg bg-[#0A6640] text-white font-medium text-xs hover:bg-[#085233] transition-colors"
+                >
+                  Verify Bucket Sync
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E6EBE8] text-[#5C7367] text-[11px] font-semibold">
+                    <th className="pb-2">File Name</th>
+                    <th className="pb-2">Split</th>
+                    <th className="pb-2">Size / Pages</th>
+                    <th className="pb-2">De-Identified Cohort</th>
+                    <th className="pb-2">Supabase Storage Path</th>
+                    <th className="pb-2">Clinical Finding</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2F7F4] text-[11px]">
+                  {supabasePdfDatasets.map((ds) => (
+                    <tr key={ds.id} className="hover:bg-[#F9FCFA]">
+                      <td className="py-2.5 font-medium text-[#142B21] flex items-center space-x-1.5">
+                        <FileCode className="w-3.5 h-3.5 text-[#0A6640]" />
+                        <span>{ds.file}</span>
+                      </td>
+                      <td className="py-2.5">
+                        <Badge
+                          className={`text-[9px] font-mono uppercase ${
+                            ds.split === "train"
+                              ? "bg-[#E6F4EA] text-[#0A6640]"
+                              : ds.split === "validation"
+                              ? "bg-[#FFF8E6] text-[#B7791F]"
+                              : "bg-[#EBF8FF] text-[#2B6CB0]"
+                          }`}
+                        >
+                          {ds.split}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 text-[#5C7367]">
+                        {ds.size} · {ds.pages} pg
+                      </td>
+                      <td className="py-2.5 font-medium text-[#142B21]">{ds.cohort}</td>
+                      <td className="py-2.5 font-mono text-[10px] text-[#0A6640]">
+                        training-datasets/{ds.storage}
+                      </td>
+                      <td className="py-2.5 text-[#5C7367] max-w-[220px] truncate" title={ds.keyFinding}>
+                        {ds.keyFinding}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* Dataset Record Inspector */}

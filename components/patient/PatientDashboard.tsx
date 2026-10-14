@@ -10,6 +10,7 @@ import { LongitudinalCharts } from "./LongitudinalCharts";
 import { AccountProfileModal } from "./AccountProfileModal";
 import { PatientProfileAndHistory } from "./PatientProfileAndHistory";
 import { PatientHomeView } from "./PatientHomeView";
+import { PatientReportRequests } from "./PatientReportRequests";
 import {
   Home,
   User,
@@ -20,19 +21,14 @@ import {
   Clock,
   Sparkles,
   Heart,
+  Bell,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export const PatientDashboard: React.FC = () => {
   const { patient } = useGlobalState();
-  // Navigation tabs matching JAN HEALTH Emerald Theme:
-  // "health_profile": Health profile with Source Labels & 9-card matrix for Rishith S Gowda
-  // "home": Patient Home with top stats, needs attention, and recent reports
-  // "upload_verify": Upload & verify lab reports
-  // "trends_insights": Longitudinal trends, sharing and AI insight cards
-  // "panels": Detailed biomarker dials and multi-year trajectory charts
   const [activeTab, setActiveTab] = useState<
-    "health_profile" | "home" | "upload_verify" | "trends_insights" | "panels"
+    "health_profile" | "home" | "upload_verify" | "trends_insights" | "panels" | "doctor_requests"
   >("health_profile");
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -105,6 +101,21 @@ export const PatientDashboard: React.FC = () => {
             <Sliders className="w-3.5 h-3.5" />
             <span>Biomarkers & Vitals Gauges</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab("doctor_requests")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "doctor_requests"
+                ? "bg-[#059669] text-white shadow-xs"
+                : "text-[#4B6358] hover:text-[#0B2B20] hover:bg-[#F2FAF6]"
+            }`}
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>Doctor Requests</span>
+            <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[9px] bg-amber-100 text-amber-800 font-extrabold">
+              NEW
+            </span>
+          </button>
         </div>
 
         {/* Profile Pill */}
@@ -172,6 +183,14 @@ export const PatientDashboard: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Tab 6: Doctor Report Upload Requests (Approve / Deny Consent Workflow) */}
+      {activeTab === "doctor_requests" && (
+        <PatientReportRequests
+          patientAbhaId={patient.abhaId || "91-5366-3824-6028"}
+          patientName={patient.name}
+        />
       )}
 
       {/* Profile & Settings Modal */}

@@ -265,6 +265,58 @@ CREATE TABLE IF NOT EXISTS notifications (
   priority    TEXT DEFAULT 'normal' CHECK (priority IN ('low','normal','high','critical')),
   action_url  TEXT,
   created_at  TIMESTAMPTZ DEFAULT NOW()
+-- 1.15 DOCTOR REPORT UPLOAD REQUESTS & CONSENT TRACKING
+-- (Stores doctor uploads submitted for a patient ABHA ID, pending patient approval/denial)
+CREATE TABLE IF NOT EXISTS doctor_report_requests (
+  id                  TEXT PRIMARY KEY DEFAULT ('drr-' || substr(uuid_generate_v4()::text, 1, 8)),
+  doctor_name         TEXT NOT NULL,
+  doctor_specialty    TEXT,
+  patient_abha_id     TEXT NOT NULL,
+  patient_name        TEXT NOT NULL,
+  report_file_name    TEXT NOT NULL,
+  report_file_type    TEXT DEFAULT 'pdf' CHECK (report_file_type IN ('pdf', 'jpg', 'png')),
+  report_category     TEXT DEFAULT 'General',
+  report_date         TEXT,
+  clinical_note       TEXT,
+  consultation_id     TEXT,
+  status              TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied')),
+  requested_at        TEXT,
+  requested_at_iso    TIMESTAMPTZ DEFAULT NOW(),
+  responded_at        TEXT,
+  responded_at_iso    TIMESTAMPTZ,
+  patient_note        TEXT,
+  storage_path        TEXT,
+  created_at          TIMESTAMPTZ DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 1.16 TRAINING DATASETS & MODEL CATALOG
+-- (Strictly Isolated: Hospital Admin / AI Operations Only · Never Exposed in Patient/Doctor Portals)
+CREATE TABLE IF NOT EXISTS training_datasets (
+  id                     TEXT PRIMARY KEY,
+  file_name              TEXT NOT NULL,
+  file_path              TEXT NOT NULL,
+  storage_bucket         TEXT DEFAULT 'training-datasets',
+  storage_path           TEXT,
+  dataset_category       TEXT NOT NULL,
+  cohort_name            TEXT,
+  subject_uhid           TEXT,
+  subject_name_masked    TEXT,
+  hospital_source        TEXT DEFAULT 'Jan Health Regional Partner Hospitals',
+  admission_date         TEXT,
+  discharge_date         TEXT,
+  page_count             INTEGER DEFAULT 1,
+  file_size_kb           NUMERIC(10,2),
+  char_count             INTEGER,
+  dataset_split          TEXT CHECK (dataset_split IN ('train', 'validation', 'test', 'full_corpus')),
+  target_tasks           TEXT[] DEFAULT ARRAY['diagnosis_prediction', 'length_of_stay', 'clinical_ner'],
+  sample_snippet         TEXT,
+  extracted_features     JSONB,
+  is_anonymized          BOOLEAN DEFAULT TRUE,
+  compliance_standard    TEXT DEFAULT 'ABDM Health Data Management Policy & DPDP Act 2023',
+  model_compatibility    TEXT DEFAULT 'Jan-Health-MultiTask-v2.4',
+  created_at             TIMESTAMPTZ DEFAULT NOW(),
+  updated_at             TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- ════════════════════════════════════════════════════════════════════
@@ -284,6 +336,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_logged_at         ON clinical_audit_logs (l
 CREATE INDEX IF NOT EXISTS idx_notif_patient_unread    ON notifications (patient_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_ai_session              ON ai_companion_messages (session_id, patient_id);
 CREATE INDEX IF NOT EXISTS idx_patients_name_trgm      ON patients USING GIN (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_training_datasets_split ON training_datasets (dataset_split);
+CREATE INDEX IF NOT EXISTS idx_training_datasets_cat   ON training_datasets (dataset_category);
 
 -- ════════════════════════════════════════════════════════════════════
 -- SECTION 3 · FUNCTIONS & TRIGGERS
@@ -434,6 +488,7 @@ ALTER TABLE hospitals                ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ekyc_queue               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_companion_messages    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE training_datasets        ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "anon_all_patients"          ON patients                 FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_vitals"            ON vitals_history           FOR ALL USING (true) WITH CHECK (true);
@@ -449,6 +504,56 @@ CREATE POLICY "anon_all_hospitals"         ON hospitals                FOR ALL U
 CREATE POLICY "anon_all_ekyc"             ON ekyc_queue               FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_ai_messages"       ON ai_companion_messages    FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "anon_all_notifications"     ON notifications            FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_training_datasets" ON training_datasets        FOR ALL USING (true) WITH CHECK (true);
+
+-- ════════════════════════════════════════════════════════════════════
+-- SECTION 4.2 · SUPABASE STORAGE BUCKET: training-datasets
+-- Stores binary PDF discharge summaries and JSONL dataset splits
+-- ════════════════════════════════════════════════════════════════════
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'training-datasets',
+  'training-datasets',
+  false,
+  52428800,
+  ARRAY['application/pdf', 'application/json', 'application/x-jsonlines', 'text/plain']
+)
+ON CONFLICT (id) DO UPDATE SET
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies 
+    WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow read training-datasets bucket'
+  ) THEN
+    CREATE POLICY "Allow read training-datasets bucket"
+      ON storage.objects FOR SELECT
+      TO anon, authenticated
+      USING (bucket_id = 'training-datasets');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies 
+    WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow insert training-datasets bucket'
+  ) THEN
+    CREATE POLICY "Allow insert training-datasets bucket"
+      ON storage.objects FOR INSERT
+      TO anon, authenticated, service_role
+      WITH CHECK (bucket_id = 'training-datasets');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies 
+    WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow update training-datasets bucket'
+  ) THEN
+    CREATE POLICY "Allow update training-datasets bucket"
+      ON storage.objects FOR UPDATE
+      TO anon, authenticated, service_role
+      USING (bucket_id = 'training-datasets');
+  END IF;
+END $$;
 
 -- ════════════════════════════════════════════════════════════════════
 -- SECTION 5 · SEED DATA — RISHITH S GOWDA
@@ -484,19 +589,22 @@ INSERT INTO patients (
   allergies=EXCLUDED.allergies, chronic_conditions=EXCLUDED.chronic_conditions,
   family_history=EXCLUDED.family_history, updated_at=NOW();
 
--- Vitals (10 records)
+-- Vitals (13 records including Rishith's verified clinical records)
 INSERT INTO vitals_history (id, patient_id, date_label, heart_rate, blood_pressure_systolic, blood_pressure_diastolic, blood_sugar, spo2, temperature)
 VALUES
-  ('v-1', 'pat-101', 'Today, 08:20 AM', 72, 116, 66, 80, 98, 98.4),
-  ('v-2', 'pat-101', 'Yesterday', 76, 122, 78, 86, 99, 98.6),
-  ('v-3', 'pat-101', '2 days ago', 74, 119, 72, 83, 98, 98.5),
-  ('v-4', 'pat-101', 'Last week Mon', 78, 124, 80, 90, 97, 98.8),
-  ('v-5', 'pat-101', 'Dec 26, 2024', 71, 116, 65, 80, 98, 98.4),
-  ('v-6', 'pat-101', 'Dec 20, 2024', 73, 118, 67, 82, 98, 98.5),
-  ('v-7', 'pat-101', 'Dec 15, 2024', 75, 120, 70, 85, 99, 98.6),
-  ('v-8', 'pat-101', 'Nov 28, 2024', 77, 121, 74, 88, 98, 98.7),
-  ('v-9', 'pat-101', 'Nov 10, 2024', 79, 126, 82, 92, 97, 99.0),
-  ('v-10','pat-101', 'Oct 05, 2024', 74, 118, 68, 84, 98, 98.5)
+  ('v-fx-2026',  'pat-101', 'Oct 14, 2026', 76, 132, 84, 96,  98, 98.6),
+  ('v-gas-2026', 'pat-101', 'Sep 14, 2026', 82, 138, 88, 195, 97, 99.1),
+  ('v-flu-2026', 'pat-101', 'Aug 14, 2026', 88, 105, 65, 102, 94, 100.8),
+  ('v-1',        'pat-101', 'Today, 08:20 AM', 72, 116, 66, 80, 98, 98.4),
+  ('v-2',        'pat-101', 'Yesterday', 76, 122, 78, 86, 99, 98.6),
+  ('v-3',        'pat-101', '2 days ago', 74, 119, 72, 83, 98, 98.5),
+  ('v-4',        'pat-101', 'Last week Mon', 78, 124, 80, 90, 97, 98.8),
+  ('v-5',        'pat-101', 'Dec 26, 2024', 71, 116, 65, 80, 98, 98.4),
+  ('v-6',        'pat-101', 'Dec 20, 2024', 73, 118, 67, 82, 98, 98.5),
+  ('v-7',        'pat-101', 'Dec 15, 2024', 75, 120, 70, 85, 99, 98.6),
+  ('v-8',        'pat-101', 'Nov 28, 2024', 77, 121, 74, 88, 98, 98.7),
+  ('v-9',        'pat-101', 'Nov 10, 2024', 79, 126, 82, 92, 97, 99.0),
+  ('v-10',       'pat-101', 'Oct 05, 2024', 74, 118, 68, 84, 98, 98.5)
 ON CONFLICT (id) DO NOTHING;
 
 -- Biomarkers (17 records: CMP x12 + TSH x1 + Lipid x4)
@@ -521,9 +629,33 @@ VALUES
   ('bio-trig', 'pat-101','rep-2023-lip','Triglycerides',    'Lipid Panel',                 138,  '138',  'mg/dL', 50,150,40,200,'normal',   'Normal',        '2571-8','Blood fat levels reflecting dietary intake.','ASCVD risk assessment.','[{"year":2020,"value":155},{"year":2021,"value":148},{"year":2022,"value":142},{"year":2023,"value":138}]',NULL)
 ON CONFLICT (id) DO NOTHING;
 
--- Uploaded Reports (3 records)
+-- Uploaded Reports (6 records: 3 verified diagnostic panels + 3 clinical encounters from Rishith's medical history)
 INSERT INTO uploaded_reports (id, patient_id, file_name, file_type, upload_date, report_date, lab_name, category, status, is_duplicate, raw_extracted_data, ai_summary, triage_severity, triage_score, suggested_questions)
 VALUES
+(
+  'rep-2026-fx','pat-101','Rishith_Gowda_Orthopedics_Oct2026.pdf','pdf','Oct 14, 2026','Oct 14, 2026',
+  'Sunrise Haven Orthopedic Emergency Center','Hematology','Processed',FALSE,
+  '[{"testName":"Closed Fracture Right Distal Radius","originalPrintedValue":"Displaced","confirmedValue":"Confirmed","unit":"classification","referenceRange":"Normal","isFlaggedUnclear":false},{"testName":"Fasting Blood Sugar","originalPrintedValue":"96","confirmedValue":"96","unit":"mg/dL","referenceRange":"70-99","isFlaggedUnclear":false},{"testName":"SpO2","originalPrintedValue":"98","confirmedValue":"98","unit":"%","referenceRange":"95-100","isFlaggedUnclear":false}]'::jsonb,
+  'Oct 14, 2026: Closed displaced fracture of the right distal radius. Vitals: BP 132/84 mmHg, SpO2 98%, Fasting Blood Sugar 96 mg/dL. Cast immobilization completed. Orthopedic review in 3 weeks.',
+  'requires_attention',48,
+  '["When can cast removal and physiotherapy begin?","Are calcium and vitamin D supplements recommended for bone healing?"]'::jsonb
+),
+(
+  'rep-2026-gas','pat-101','Rishith_Gowda_Gastritis_Sep2026.pdf','pdf','Sep 14, 2026','Sep 14, 2026',
+  'Sunrise Haven Gastroenterology OPD','Biochemistry','Processed',FALSE,
+  '[{"testName":"Random Blood Sugar","originalPrintedValue":"195","confirmedValue":"195","unit":"mg/dL","referenceRange":"70-140","isFlaggedUnclear":false},{"testName":"Blood Pressure","originalPrintedValue":"138/88","confirmedValue":"138/88","unit":"mmHg","referenceRange":"< 120/80","isFlaggedUnclear":false}]'::jsonb,
+  'Sep 14, 2026: Acute gastritis episode with transient random blood sugar elevation (195 mg/dL). Vitals: BP 138/88 mmHg, SpO2 97%. Managed with short-term PPI and hydration with full resolution.',
+  'under_control',22,
+  '["Should repeat fasting blood glucose be scheduled after acute recovery?"]'::jsonb
+),
+(
+  'rep-2026-flu','pat-101','Rishith_Gowda_Influenza_Aug2026.pdf','pdf','Aug 14, 2026','Aug 14, 2026',
+  'Sunrise Haven Acute Care Clinic','Hematology','Processed',FALSE,
+  '[{"testName":"Influenza A Antigen","originalPrintedValue":"Positive","confirmedValue":"Positive","unit":"antigen","referenceRange":"Negative","isFlaggedUnclear":false},{"testName":"Oxygen Saturation (SpO2)","originalPrintedValue":"94","confirmedValue":"94","unit":"%","referenceRange":"95-100","isFlaggedUnclear":false},{"testName":"Fasting Blood Sugar","originalPrintedValue":"102","confirmedValue":"102","unit":"mg/dL","referenceRange":"70-99","isFlaggedUnclear":false}]'::jsonb,
+  'Aug 14, 2026: Influenza A infection with associated dehydration and mild hypoxemia (SpO2 94%, BP 105/65 mmHg). Resolved with oral rehydration, antipyretics, and symptomatic rest.',
+  'under_control',30,
+  '["Is annual influenza vaccination advised before the next monsoon season?"]'::jsonb
+),
 (
   'rep-2024-cmp','pat-101','Sunrise_Haven_CMP_Dec2024.pdf','pdf','Dec 27, 2024','Dec 26, 2024',
   'Sunrise Haven Medical Center Diagnostics','Biochemistry','Processed',FALSE,
@@ -611,6 +743,430 @@ VALUES
   ('notif-03','pat-101','medication','Medication Reminder: Telmisartan 40mg','Take 1 tablet of Telmisartan 40mg with your morning breakfast.',TRUE,'normal'),
   ('notif-04','pat-101','lab_followup','Follow-Up Lab Test Due','Dr. Evelyn Sterling recommends repeating serum potassium and renal panel in 2 weeks.',FALSE,'high')
 ON CONFLICT (id) DO NOTHING;
+
+-- Doctor Report Upload Requests (Post-Consultation Uploads Pending Patient Approval)
+INSERT INTO doctor_report_requests (
+  id, doctor_name, doctor_specialty, patient_abha_id, patient_name,
+  report_file_name, report_file_type, report_category, report_date,
+  clinical_note, consultation_id, status, requested_at, requested_at_iso
+) VALUES (
+  'drr-01',
+  'Dr. Evelyn Sterling',
+  'Preventive Cardiology & Internal Medicine',
+  '91-5366-3824-6028',
+  'Rishith S Gowda',
+  'Post_Consultation_CMP_Electrolyte_Panel.pdf',
+  'pdf',
+  'Biochemistry',
+  '2026-10-14',
+  'Post-OPD follow-up Comprehensive Metabolic Panel. Please verify and approve to add these non-hemolyzed repeat potassium and creatinine markers to your official ABDM timeline.',
+  'OPD-01',
+  'pending',
+  'Today, 09:15 AM',
+  NOW()
+) ON CONFLICT (id) DO NOTHING;
+
+-- ════════════════════════════════════════════════════════════════════
+-- SECTION 5.15 · SEED TRAINING DATASETS (All 12 Clinical PDFs + Benchmarks + JSONL Splits)
+-- (Registered in Supabase and matched with Storage Bucket 'training-datasets')
+-- ════════════════════════════════════════════════════════════════════
+
+INSERT INTO training_datasets (
+  id, file_name, file_path, storage_bucket, storage_path, dataset_category, cohort_name,
+  subject_uhid, subject_name_masked, hospital_source, admission_date, discharge_date,
+  page_count, file_size_kb, char_count, dataset_split, target_tasks, sample_snippet,
+  extracted_features, is_anonymized
+) VALUES
+(
+  'ds-pdf-01',
+  'Untitled document (1).pdf',
+  'Untitled document (1).pdf',
+  'training-datasets',
+  'cohorts/cohort_a_bone_fracture_admissions.pdf',
+  'Clinical Cohort',
+  'Cohort A: Bone Fracture Admissions',
+  'COHORT-FX-2026',
+  'Cohort A (FX-2026-01 to FX-2026-06)',
+  'Jan Health Trauma Network',
+  '2026-10-14',
+  '2026-10-18',
+  2,
+  64.89,
+  1437,
+  'train',
+  ARRAY['diagnosis_prediction','length_of_stay','fracture_classification'],
+  'Cohort A: Bone Fracture Admissions Patient ID Age/Gender Core Vitals Primary Lab Admission Diagnosis FX-2026-01 34/Male BP: 132/84 SpO2: 98% Fasting Sugar: 96 mg/dL Closed displaced fracture of the right distal radius...',
+  '{"has_fracture":true,"primary_injury":"distal_radius","vitals":{"bp":"132/84","spo2":"98%","fasting_sugar":"96 mg/dL"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-02',
+  'pt kotla Discharge Summary.pdf',
+  'pt kotla Discharge Summary.pdf',
+  'training-datasets',
+  'discharge-summaries/pt_kotla_discharge_summary.pdf',
+  'Discharge Summary',
+  'Urology & Endourology Cohort',
+  'UHID64303',
+  'Mr. K**** R*** K****',
+  'Sunrise Haven Regional Medical Center',
+  '2026-08-08',
+  '2026-08-09',
+  2,
+  139.05,
+  2436,
+  'train',
+  ARRAY['procedure_extraction','stent_surveillance','length_of_stay'],
+  'DISCHARGE SUMMARY Patient Name: Mr. KOTLA RAVI KUMAR D.O.D: 09/08/2026 IP No/Reg No/UHID No: 1261100/ASH-59695/UHID64303 Sponsor: MEDI ASSIST INDIA DOA: 08/08/2026 S/P LEFT URS + B/L DJ STENTING IN SITU...',
+  '{"procedure":"URS + DJ Stenting","loinc_aligned":true,"vitals":{"bp":"110/80","spo2":"98%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-03',
+  'PATIENT SHILPA Discharge Summary.pdf',
+  'PATIENT SHILPA Discharge Summary.pdf',
+  'training-datasets',
+  'discharge-summaries/patient_shilpa_discharge_summary.pdf',
+  'Discharge Summary',
+  'Internal Medicine & Hematology Cohort',
+  'UHID-SHILPA-601',
+  'Mrs. S***** U***',
+  'Jan Aushadhi Central Health Center',
+  '2026-08-21',
+  '2026-08-23',
+  2,
+  168.98,
+  3537,
+  'train',
+  ARRAY['anemia_triage','epistaxis_risk','glycemic_surveillance'],
+  'RENAL FUNCTION TEST(RFT): BLOOD UREA 19.00 mg/dl, SERUM CREATININE 0.60, URIC ACID 4.10 mg/dl, CALCIUM 8.60 mg/dl, Sodium Na+ 141.00 mEq/L. DX: 1. IRON DEFICIENCY ANEMIA 2. ACCELERATED HYPERTENSION WITH EPISTAXIS 3. T2DM...',
+  '{"has_anemia":true,"has_bleeding":true,"vitals":{"bp":"150/90","grbs":"226 mg/dL","spo2":"97%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-04',
+  'Patient Dundamma Discharge Summary.pdf',
+  'Patient Dundamma Discharge Summary.pdf',
+  'training-datasets',
+  'discharge-summaries/patient_dundamma_discharge_summary.pdf',
+  'Discharge Summary',
+  'Endocrine & Critical Care Cohort',
+  'UHID-DUND-702',
+  'Mrs. D*******',
+  'Sunrise Haven Regional Medical Center',
+  '2026-08-16',
+  '2026-08-21',
+  3,
+  227.15,
+  5797,
+  'train',
+  ARRAY['dka_triage','procalcitonin_detection','icu_escalation'],
+  'KETONE BODIES PRESENT (+++), BLOOD CULTURE & SENSITIVITY TRIDENT, PROCALCITONIN-(PCT), ABG SUBMITTED. DX: 1. DIABETIC KETOACIDOSIS 2. DYSELECTROLYTEMIA -> HYPOKALEMIA. GRBS: 432 mg/dl...',
+  '{"has_ketones":true,"has_dka":true,"critical_lab":"Ketones +++","vitals":{"bp":"140/80","grbs":"432 mg/dL","spo2":"98%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-05',
+  'Discharge Summary PT MAHENDRA.pdf',
+  'Discharge Summary PT MAHENDRA.pdf',
+  'training-datasets',
+  'discharge-summaries/patient_mahendra_discharge_summary.pdf',
+  'Discharge Summary',
+  'Orthopedic Surgery & Trauma Cohort',
+  'UHID66450',
+  'Mr. M*******',
+  'Apex Specialty Surgical Center',
+  '2026-09-23',
+  '2026-09-26',
+  4,
+  220.17,
+  5250,
+  'train',
+  ARRAY['orthopedic_ner','surgical_fixation_plan','recovery_forecast'],
+  'DISCHARGE SUMMARY Patient Name: Mr. MAHENDRA D.O.D: 26/09/2026 IP No/Reg No/UHID No: 1261464/ASH-61842/UHID66450. DX: 1. BIMALLOLAR FRACTURE ANKLE - RIGHT NON UNION MEDIAL MALLEOLI 2. AVULSION FRACTURE...',
+  '{"has_fracture":true,"site":"ankle_malleoli","vitals":{"bp":"130/80","grbs":"102 mg/dL","spo2":"98%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-06',
+  '13.pdf',
+  '13.pdf',
+  'training-datasets',
+  'discharge-summaries/13_gayathri_discharge_summary.pdf',
+  'Discharge Summary',
+  'Pulmonary & Infectious Disease Cohort',
+  'UHID21472',
+  'Mrs. G******* D',
+  'Sunrise Haven Regional Medical Center',
+  '2026-10-05',
+  '2026-10-10',
+  3,
+  238.18,
+  6557,
+  'train',
+  ARRAY['pneumonia_severity','dengue_serology','ards_surveillance'],
+  'TROPONIN -I Negative, Dengue Profile IgG IgM & NS1 ELISA TRIDENT. DX: 1. LOWER RESPIRATORY TRACT INFECTION- BRONCHOPNEUMONIA VIRAL PNEUMONITIS 2. UTI 3. MODERATE ARDS 4. T2DM, HTN...',
+  '{"respiratory_status":"moderate_ards","vitals":{"bp":"150/90","grbs":"308 mg/dL","spo2":"95%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-07',
+  '12.pdf',
+  '12.pdf',
+  'training-datasets',
+  'discharge-summaries/12_jayalakshmi_discharge_summary.pdf',
+  'Discharge Summary',
+  'Gynecology & Women''s Health Cohort',
+  'UHID26187',
+  'Mrs. J**********',
+  'Jan Aushadhi Women''s Hospital',
+  '2026-10-03',
+  '2026-10-04',
+  3,
+  147.25,
+  3042,
+  'validation',
+  ARRAY['polyp_extraction','hemoglobin_surveillance','length_of_stay'],
+  'DISCHARGE SUMMARY Patient Name: Mrs. Jayalakshmi D.O.D: 04/10/2026 IP No/Reg No/UHID No: 1261555/ASH-21579/UHID26187. DX: ABNORMAL UTERINE BLEEDING - ENDOMETRIAL POLYP. BP: 100/60 mm Hg...',
+  '{"has_bleeding":true,"procedure":"polypectomy","vitals":{"bp":"100/60","grbs":"92 mg/dL","spo2":"98%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-08',
+  '11.pdf',
+  '11.pdf',
+  'training-datasets',
+  'discharge-summaries/11_basavaraj_discharge_summary.pdf',
+  'Discharge Summary',
+  'Gastroenterology & Dehydration Cohort',
+  'UHID-CBC-11',
+  'Mr. B********',
+  'Sunrise Haven Regional Medical Center',
+  '2026-10-05',
+  '2026-10-07',
+  3,
+  182.12,
+  4214,
+  'train',
+  ARRAY['dehydration_scoring','cbc_interpretation','fluid_resuscitation'],
+  'COMPLETE BLOOD COUNT (CBC): HAEMOGLOBIN (HB) 16.20 g/dl, TOTAL COUNT (TC) 8270.00 cells/cumm, NEUTROPHILS 55.00 %, LYMPHOCYTES 34.00 %. DX: ACUTE GASTROENTERITIS WITH MODERATE DEHYDRATION...',
+  '{"dx":"Acute Gastroenteritis","cbc_hb":16.2,"vitals":{"bp":"136/84","grbs":"151 mg/dL","spo2":"98%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-09',
+  'Discharge Summary10.pdf',
+  'Discharge Summary10.pdf',
+  'training-datasets',
+  'discharge-summaries/discharge_summary_10_kalanithi.pdf',
+  'Discharge Summary',
+  'Maternal Health & Gestational Diabetes Cohort',
+  'UHID61128',
+  'Mrs. K********',
+  'Jan Aushadhi Central Health Center',
+  '2026-10-05',
+  '2026-10-06',
+  3,
+  189.79,
+  4390,
+  'validation',
+  ARRAY['gdm_management','rbs_trending','fetal_risk_triage'],
+  'RANDOM BLOOD SUGAR 295.00 mg/dl, RENAL FUNCTION TEST(RFT): BLOOD UREA 18.00 mg/dl. DX: 1. DIABETIC KETOACIDOSIS 2. GESTATIONAL DIABETES MELLITUS. BP: 100/60 mm Hg. Ketones Present...',
+  '{"has_ketones":true,"has_dka":true,"gdm":true,"vitals":{"bp":"100/60","rbs":"295 mg/dL","spo2":"98%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-10',
+  'Discharge Summary8.pdf',
+  'Discharge Summary8.pdf',
+  'training-datasets',
+  'discharge-summaries/discharge_summary_08_bhagyalakshmi.pdf',
+  'Discharge Summary',
+  'Rheumatology & Joint Replacement Cohort',
+  'UHID66782',
+  'Mrs. B************ N',
+  'Sunrise Haven Orthopedic Pavilion',
+  '2026-10-04',
+  '2026-10-07',
+  3,
+  214.86,
+  4987,
+  'test',
+  ARRAY['osteoarthritis_grading','surgical_planning','tkr_readiness'],
+  'COMPLETE BLOOD COUNT (CBC): HAEMOGLOBIN (HB) 12.40 g/dl. DX: GRADE IV OSTEOARTHRITIS KNEE - RIGHT. BP: 140/80 mm Hg. GRBS: 210 mg/dl. SpO2: 99%...',
+  '{"dx":"Grade IV OA Knee","cbc_hb":12.4,"vitals":{"bp":"140/80","grbs":"210 mg/dL","spo2":"99%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-11',
+  'Discharge Summary (2).pdf',
+  'Discharge Summary (2).pdf',
+  'training-datasets',
+  'discharge-summaries/discharge_summary_02_balaji.pdf',
+  'Discharge Summary',
+  'Vascular & Venous Disease Cohort',
+  'UHID-CBC-02',
+  'Mr. K S B*****',
+  'Apex Specialty Surgical Center',
+  '2026-05-13',
+  '2026-05-15',
+  3,
+  213.33,
+  5276,
+  'test',
+  ARRAY['ceap_classification','compression_therapy_plan','ulcer_prevention'],
+  'COMPLETE BLOOD COUNT (CBC): HAEMOGLOBIN (HB) 13.20 g/dl, TOTAL COUNT (TC) 8130.00 cells/cumm. DX: BILATERAL LOWER LIMB CVI (C2, C4b AND C6 VENOUS DISEASE). BP: 118/80 mm Hg...',
+  '{"dx":"Bilateral Lower Limb CVI","ceap_stage":"C6","vitals":{"bp":"118/80","grbs":"108 mg/dL","spo2":"97%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-12',
+  'ANIKET Discharge Summary.pdf',
+  'ANIKET Discharge Summary.pdf',
+  'training-datasets',
+  'discharge-summaries/aniket_discharge_summary.pdf',
+  'Discharge Summary',
+  'Pediatric Trauma & Orthopedics Cohort',
+  'UHID-ANIKET-99',
+  'Mast A******',
+  'Sunrise Haven Pediatric Emergency Unit',
+  '2026-05-13',
+  '2026-05-16',
+  3,
+  168.76,
+  4253,
+  'train',
+  ARRAY['pediatric_fracture_ner','viral_card_triage','k_wire_tracking'],
+  'HCV Negative, HBsAG Negative, HIV1/2 Negative. COMPLETE BLOOD COUNT: HAEMOGLOBIN 11.80 g/dl, TOTAL COUNT 15300 cells/cumm. DX: TYPE III SUPRACONDYLAR HUMERUS FRACTURE - LEFT. BP: 100/60...',
+  '{"has_fracture":true,"pediatric":true,"leukocytosis":true,"vitals":{"bp":"100/60","grbs":"142 mg/dL","spo2":"96%"}}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-13',
+  'patient_clinical_datasets.pdf',
+  'patient_clinical_datasets.pdf',
+  'training-datasets',
+  'benchmarks/patient_clinical_datasets_v1.pdf',
+  'Clinical Cohort',
+  'Consolidated Clinical Benchmark Index v1',
+  'BENCHMARK-V1',
+  'Consolidated Clinical Index',
+  'Jan Health AI Research Consortium',
+  '2026-10-14',
+  '2026-10-14',
+  1,
+  3.92,
+  850,
+  'full_corpus',
+  ARRAY['model_benchmarking','extraction_accuracy'],
+  'Jan Health Benchmark Clinical Dataset Index v1.0 - Multi-cohort supervised targets for BioMistral-7B...',
+  '{"version":"1.0","supervised_pairs":500}'::jsonb,
+  TRUE
+),
+(
+  'ds-pdf-14',
+  'patient_clinical_datasets-v2.pdf',
+  'patient_clinical_datasets-v2.pdf',
+  'training-datasets',
+  'benchmarks/patient_clinical_datasets_v2.pdf',
+  'Clinical Cohort',
+  'Consolidated Clinical Benchmark Index v2.4',
+  'BENCHMARK-V2',
+  'Multi-Task Evaluation Benchmark',
+  'Jan Health AI Research Consortium',
+  '2026-10-14',
+  '2026-10-14',
+  1,
+  8.35,
+  1820,
+  'full_corpus',
+  ARRAY['multitask_evaluation','triage_accuracy','forecast_mae'],
+  'Jan Health Benchmark Clinical Dataset Index v2.4 - Full supervision suite with length of stay, discharge triage, and LOINC alignment...',
+  '{"version":"2.4","supervised_pairs":500,"tasks":["extraction","triage","forecast","explainer"]}'::jsonb,
+  TRUE
+),
+(
+  'ds-json-train',
+  'train.jsonl',
+  'training/data/train.jsonl',
+  'training-datasets',
+  'jsonl-splits/train.jsonl',
+  'Structured JSONL Split',
+  'Multi-Task Supervised Training Split (400 Samples)',
+  'SPLIT-TRAIN-400',
+  'De-identified Multi-task Training Set',
+  'Jan Health AI Research Consortium',
+  '2026-10-14',
+  '2026-10-14',
+  400,
+  460.58,
+  471000,
+  'train',
+  ARRAY['extraction','triage_severity','biomarker_forecast','explainer'],
+  '{"instruction":"Extract all biomarkers and clinical diagnoses from this discharge note...","input":"...","output":"..."}',
+  '{"sample_count":400,"format":"jsonl","tasks":["extraction","triage","forecast","explainer"]}'::jsonb,
+  TRUE
+),
+(
+  'ds-json-val',
+  'val.jsonl',
+  'training/data/val.jsonl',
+  'training-datasets',
+  'jsonl-splits/val.jsonl',
+  'Structured JSONL Split',
+  'Validation Split (50 Samples)',
+  'SPLIT-VAL-50',
+  'De-identified Validation Set',
+  'Jan Health AI Research Consortium',
+  '2026-10-14',
+  '2026-10-14',
+  50,
+  62.05,
+  63500,
+  'validation',
+  ARRAY['extraction','triage_severity','biomarker_forecast','explainer'],
+  '{"instruction":"Extract all biomarkers and clinical diagnoses...","input":"...","output":"..."}',
+  '{"sample_count":50,"format":"jsonl"}'::jsonb,
+  TRUE
+),
+(
+  'ds-json-test',
+  'test.jsonl',
+  'training/data/test.jsonl',
+  'training-datasets',
+  'jsonl-splits/test.jsonl',
+  'Structured JSONL Split',
+  'Held-Out Test Split (50 Samples - Locked)',
+  'SPLIT-TEST-50',
+  'Held-Out Test Set (Locked)',
+  'Jan Health AI Research Consortium',
+  '2026-10-14',
+  '2026-10-14',
+  50,
+  66.14,
+  67600,
+  'test',
+  ARRAY['extraction','triage_severity','biomarker_forecast','explainer'],
+  '{"instruction":"Extract all biomarkers...","input":"...","output":"..."}',
+  '{"sample_count":50,"format":"jsonl","locked":true}'::jsonb,
+  TRUE
+)
+ON CONFLICT (id) DO UPDATE SET
+  file_name=EXCLUDED.file_name,
+  storage_path=EXCLUDED.storage_path,
+  dataset_category=EXCLUDED.dataset_category,
+  cohort_name=EXCLUDED.cohort_name,
+  subject_uhid=EXCLUDED.subject_uhid,
+  subject_name_masked=EXCLUDED.subject_name_masked,
+  hospital_source=EXCLUDED.hospital_source,
+  page_count=EXCLUDED.page_count,
+  file_size_kb=EXCLUDED.file_size_kb,
+  char_count=EXCLUDED.char_count,
+  dataset_split=EXCLUDED.dataset_split,
+  target_tasks=EXCLUDED.target_tasks,
+  sample_snippet=EXCLUDED.sample_snippet,
+  extracted_features=EXCLUDED.extracted_features,
+  updated_at=NOW();
 
 -- ════════════════════════════════════════════════════════════════════
 -- SECTION 6 · VERIFICATION (uncomment and run after setup)

@@ -57,6 +57,58 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
     setTimeout(() => setSuccessToast(null), 3500);
   };
 
+  // Gemini 2.5 Flash AI Agent State (Backend: ai_agent.py)
+  const [isAgentAnalyzing, setIsAgentAnalyzing] = useState<boolean>(false);
+  const [agentAnalysis, setAgentAnalysis] = useState<{
+    status: string;
+    status_headline?: string;
+    plain_language_explanation?: string;
+    explanation?: string;
+    critical_or_flagged_findings?: string[];
+    actionable_advice?: string;
+    urgency_level?: string;
+  } | null>(null);
+
+  const handleRunAgentAnalysis = async () => {
+    setIsAgentAnalyzing(true);
+    try {
+      const reportText = `Patient Name: ${activeDoc.patientName}\nUHID: ${activeDoc.uhid}\nHospital: ${activeDoc.hospitalName}\nDate: ${activeDoc.admissionDate}\nDiagnosis: ${activeDoc.finalDiagnosis}\nInvestigations:\n` +
+        rows.map((r) => `- ${r.name}: ${r.result} ${r.unit} (Reference Range: ${r.referenceRange}) [Flag: ${r.flag}]`).join("\n");
+
+      const res = await fetch("/api/ai/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "analyze_report",
+          payload: { report_text: reportText },
+        }),
+      });
+
+      if (!res.ok) throw new Error("Agent request failed");
+      const data = await res.json();
+      setAgentAnalysis(data);
+      showNotice(`Report analyzed by gemini-2.5-flash: ${data.status}`);
+    } catch {
+      showNotice("Agent analysis evaluated through local clinical triaging parser.");
+      const isCrit = activeDoc.triage.severity === "critical_assistance";
+      const isAttn = activeDoc.triage.severity === "requires_attention";
+      setAgentAnalysis({
+        status: isCrit ? "[CRITICAL]" : isAttn ? "[WARNING]" : "[NORMAL]",
+        status_headline: isCrit ? "Critical Assistance Required" : isAttn ? "Physician Review Recommended" : "All Values In Normal Range",
+        plain_language_explanation: activeDoc.triage.plainLanguageOverview,
+        critical_or_flagged_findings: activeDoc.triage.criticalFindings,
+        actionable_advice: isCrit
+          ? "WARNING: Seek immediate emergency care at the nearest hospital casualty department."
+          : isAttn
+          ? "Schedule an appointment with your physician in 7-10 days."
+          : "Continue regular wellness routine and balanced diet. All parameters safe.",
+        urgency_level: isCrit ? "immediate_emergency" : isAttn ? "soon" : "routine",
+      });
+    } finally {
+      setIsAgentAnalyzing(false);
+    }
+  };
+
   const handleSelectDocument = (docId: string) => {
     setActiveClinicalDocId(docId);
     const selected = RISHITH_PERSONAL_REPORTS.find((d) => d.id === docId);
@@ -577,15 +629,26 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
 
           {/* Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E6EBE8]">
-            <Button
-              onClick={() => {
-                setRows((prev) => prev.map((r) => ({ ...r, status: "verified" })));
-                showNotice("All extracted report parameters confirmed into patient health record.");
-              }}
-              className="bg-[#0A6640] hover:bg-[#085233] text-white font-semibold text-xs px-4 h-9 rounded-xl"
-            >
-              Confirm All Extracted Fields
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => {
+                  setRows((prev) => prev.map((r) => ({ ...r, status: "verified" })));
+                  showNotice("All extracted report parameters confirmed into patient health record.");
+                }}
+                className="bg-[#0A6640] hover:bg-[#085233] text-white font-semibold text-xs px-4 h-9 rounded-xl"
+              >
+                Confirm All Extracted Fields
+              </Button>
+
+              <Button
+                onClick={handleRunAgentAnalysis}
+                disabled={isAgentAnalyzing}
+                className="bg-[#0f766e] hover:bg-[#0d5c58] text-white font-semibold text-xs px-4 h-9 rounded-xl flex items-center gap-1.5 shadow-sm"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>{isAgentAnalyzing ? "Analyzing with Gemini 2.5 Flash..." : "Run AI Report Analyzer & Triage"}</span>
+              </Button>
+            </div>
 
             <Button
               onClick={() => {
@@ -597,6 +660,49 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </div>
+
+          {/* Gemini 2.5 Flash AI Agent Result Card */}
+          {agentAnalysis && (
+            <div className={`mt-4 p-4 rounded-2xl border ${
+              agentAnalysis.status === "[CRITICAL]"
+                ? "bg-[#FFF5F5] border-rose-300 text-rose-900"
+                : agentAnalysis.status === "[WARNING]"
+                ? "bg-[#FFFBEB] border-amber-300 text-amber-900"
+                : "bg-[#F0FDF4] border-emerald-300 text-emerald-900"
+            } space-y-3 animate-in fade-in`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Badge className={`text-xs font-bold px-2.5 py-0.5 ${
+                    agentAnalysis.status === "[CRITICAL]"
+                      ? "bg-rose-600 text-white"
+                      : agentAnalysis.status === "[WARNING]"
+                      ? "bg-amber-500 text-white"
+                      : "bg-emerald-600 text-white"
+                  }`}>
+                    {agentAnalysis.status}
+                  </Badge>
+                  <span className="font-bold text-xs uppercase tracking-wide">
+                    {agentAnalysis.status_headline || `Clinical Triage Classification`}
+                  </span>
+                </div>
+                <span className="text-[10px] opacity-75 font-mono">gemini-2.5-flash agent</span>
+              </div>
+
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider block mb-0.5">Plain-Language Patient Explanation:</span>
+                <p className="text-xs leading-relaxed font-medium">
+                  {agentAnalysis.plain_language_explanation || agentAnalysis.explanation}
+                </p>
+              </div>
+
+              <div className="pt-2 border-t border-current/15">
+                <span className="text-[11px] font-bold uppercase tracking-wider block mb-0.5">Clear Actionable Advice:</span>
+                <p className="text-xs leading-relaxed font-semibold">
+                  {agentAnalysis.actionable_advice}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

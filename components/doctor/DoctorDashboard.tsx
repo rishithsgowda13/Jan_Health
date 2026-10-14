@@ -19,6 +19,7 @@ import { DoctorReviewQueue } from "./DoctorReviewQueue";
 import { DoctorAnalyticsReports } from "./DoctorAnalyticsReports";
 import { DoctorClinicalReview } from "./DoctorClinicalReview";
 import { DoctorClinicalHistoryAI } from "./DoctorClinicalHistoryAI";
+import { DoctorReportUploader } from "./DoctorReportUploader";
 import {
   Stethoscope,
   Users,
@@ -42,6 +43,7 @@ import {
   Layers,
   ChevronRight,
   ClipboardCheck,
+  UploadCloud,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -60,7 +62,7 @@ export const DoctorDashboard: React.FC = () => {
 
   // Doctor Clinical Sub-Navigation Tabs matching PDF Page 3 + AI History Deep Dive
   const [activeTab, setActiveTab] = useState<
-    "clinicalReview" | "historyAi" | "chart" | "aiSummary" | "aiReasoning" | "consultNote" | "alerts" | "analytics"
+    "clinicalReview" | "historyAi" | "chart" | "aiSummary" | "aiReasoning" | "consultNote" | "alerts" | "analytics" | "uploadReport"
   >("clinicalReview");
 
   // Authorized Patients Roster
@@ -278,6 +280,21 @@ export const DoctorDashboard: React.FC = () => {
             <BarChart2 className="w-3.5 h-3.5" />
             <span>Cohort Analytics & Audit</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab("uploadReport")}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "uploadReport"
+                ? "bg-[#0A6640] text-white shadow-xs"
+                : "text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4]"
+            }`}
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>Upload Report for Patient</span>
+            <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[9px] bg-amber-100 text-amber-800 font-extrabold">
+              NEW
+            </span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -295,6 +312,14 @@ export const DoctorDashboard: React.FC = () => {
       {/* Tab 0: Clinical Review (Exact PDF Page 3) */}
       {activeTab === "clinicalReview" && (
         <DoctorClinicalReview onNavigateToHistoryAi={() => setActiveTab("historyAi")} />
+      )}
+
+      {/* Tab: Upload Report for Patient (Doctor → Patient Consent Flow) */}
+      {activeTab === "uploadReport" && (
+        <DoctorReportUploader
+          doctorName="Dr. Evelyn Sterling"
+          doctorSpecialty="Preventive Cardiology & Internal Medicine"
+        />
       )}
 
       {/* Tab: Doctor AI Medical History Query & Synthesis */}
