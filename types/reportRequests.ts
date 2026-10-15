@@ -20,6 +20,17 @@ export interface DoctorReportRequest {
   /** Clinical note the doctor attached */
   clinicalNote: string;
   consultationId?: string;
+  /** Custom Doctor Report composition fields */
+  isCustomDoctorReport?: boolean;
+  customDiagnosis?: string;
+  customParameters?: Array<{
+    name: string;
+    value: string;
+    unit: string;
+    referenceRange: string;
+    flag: "Normal" | "High" | "Low" | "Critical";
+  }>;
+  clinicalAdvice?: string;
   /** Request lifecycle */
   status: ReportRequestStatus;
   requestedAt: string;       // human-readable, e.g. "Just now"
@@ -31,3 +42,4 @@ export interface DoctorReportRequest {
   /** Supabase storage path for the actual uploaded file */
   storagePath?: string;
 }
+

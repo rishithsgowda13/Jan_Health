@@ -160,6 +160,52 @@ export async function saveVitalToSupabase(vital: VitalRecord, patientId: string 
 }
 
 /**
+ * Uploads physical file bytes to Supabase Storage bucket for patient reports
+ */
+export async function uploadPatientReportFileToStorage(
+  file: File,
+  patientAbhaId: string = "91-5366-3824-6028"
+): Promise<string | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  try {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const timestamp = Date.now();
+    const storagePath = `patient_${patientAbhaId}/${timestamp}_${safeName}`;
+
+    // Try patient-reports bucket first, fall back to doctor-reports
+    let uploadRes = await supabase.storage
+      .from("patient-reports")
+      .upload(storagePath, file, {
+        cacheControl: "3600",
+        upsert: true,
+        contentType: file.type || "application/octet-stream",
+      });
+
+    if (uploadRes.error) {
+      uploadRes = await supabase.storage
+        .from("doctor-reports")
+        .upload(storagePath, file, {
+          cacheControl: "3600",
+          upsert: true,
+          contentType: file.type || "application/octet-stream",
+        });
+    }
+
+    if (uploadRes.error) {
+      console.warn("Supabase storage upload notice (report data saved to database):", uploadRes.error.message);
+      return null;
+    }
+
+    return storagePath;
+  } catch (err) {
+    console.warn("Storage upload exception handled:", err);
+    return null;
+  }
+}
+
+/**
  * Saves an uploaded lab report into Supabase
  */
 export async function saveReportToSupabase(report: UploadedReportItem, patientId: string = "pat-101"): Promise<boolean> {
@@ -167,7 +213,7 @@ export async function saveReportToSupabase(report: UploadedReportItem, patientId
   if (!supabase) return false;
 
   try {
-    const { error } = await supabase.from("uploaded_reports").insert({
+    const { error } = await supabase.from("uploaded_reports").upsert({
       id: report.id,
       patient_id: patientId,
       file_name: report.fileName,

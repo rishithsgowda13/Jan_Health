@@ -29,6 +29,7 @@ import {
   Sliders,
   ExternalLink,
   LogOut,
+  UploadCloud,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -51,6 +52,7 @@ import { DoctorConsultationNotes } from "@/components/doctor/DoctorConsultationN
 import { DoctorClinicalSummary } from "@/components/doctor/DoctorClinicalSummary";
 import { DoctorReviewQueue } from "@/components/doctor/DoctorReviewQueue";
 import { DoctorClinicalReasoning } from "@/components/doctor/DoctorClinicalReasoning";
+import { DoctorReportUploader } from "@/components/doctor/DoctorReportUploader";
 import { initialAuthorizedPatients, AuthorizedPatientRecord } from "@/doctorMockData";
 
 export const EmeraldAppShell: React.FC = () => {
@@ -65,7 +67,7 @@ export const EmeraldAppShell: React.FC = () => {
 
   // Active section per role
   const [patientTab, setPatientTab] = useState<"records" | "trends" | "home" | "ask-ai" | "sharing">("records");
-  const [doctorTab, setDoctorTab] = useState<"clinical-review" | "patients" | "consultations" | "follow-ups">("clinical-review");
+  const [doctorTab, setDoctorTab] = useState<"clinical-review" | "patients" | "upload-report" | "consultations" | "follow-ups">("clinical-review");
   const [adminTab, setAdminTab] = useState<"overview" | "users" | "access" | "data-ops" | "ai-gov" | "audit" | "security">("overview");
 
   // UI States
@@ -93,6 +95,7 @@ export const EmeraldAppShell: React.FC = () => {
       return [
         { id: "clinical-review", label: "Clinical review", icon: ClipboardCheck, note: "Intake & Provenance" },
         { id: "patients", label: "Patients", icon: Users, note: "Authorized Scope" },
+        { id: "upload-report", label: "Upload Report", icon: UploadCloud, note: "Consent & Upload" },
         { id: "consultations", label: "Consultations", icon: Stethoscope, note: "SOAP & AI Pre-Consult" },
         { id: "follow-ups", label: "Follow-ups", icon: Clock, note: "Triage & Review Queue" },
       ];
@@ -266,13 +269,29 @@ export const EmeraldAppShell: React.FC = () => {
             </div>
           </div>
 
-          {/* Header Action Tools: Only Notification Bell */}
-          <div className="flex items-center space-x-2">
+          {/* Header Action Tools: Language Pills + Notifications + Profile Avatar */}
+          <div className="flex items-center space-x-3">
+            {/* Language Pill Toggle */}
+            <div className="pill-toggle-group hidden sm:flex items-center">
+              <button
+                type="button"
+                className="pill-toggle-btn active"
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className="pill-toggle-btn"
+              >
+                हिन्दी
+              </button>
+            </div>
+
             {/* Notification Bell */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifMenu(!showNotifMenu)}
-                className="p-2 text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4] rounded-xl relative transition-colors"
+                className="p-2 text-[#4A6357] hover:text-[#142B21] hover:bg-[#F2F7F4] rounded-xl relative transition-colors cursor-pointer"
                 title="System Notifications"
               >
                 <Bell className="w-5 h-5" />
@@ -307,6 +326,65 @@ export const EmeraldAppShell: React.FC = () => {
                       ))
                     )}
                   </div>
+                </div>
+              )}
+            </div>
+
+            {/* User Profile Chip & Role Switcher */}
+            <div className="relative">
+              <button
+                onClick={() => setShowRoleDropdown(!showRoleDropdown)}
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-full border border-[#D9E5DE] bg-white hover:bg-[#F2F7F4] transition-all shadow-2xs cursor-pointer"
+              >
+                <div className="w-7 h-7 rounded-full bg-[#E6F4EA] text-[#0A6640] border border-[#A8D5B5] font-bold text-xs flex items-center justify-center">
+                  {userMetadata.initials}
+                </div>
+                <div className="text-left hidden md:block">
+                  <div className="text-xs font-bold text-[#142B21] leading-tight">
+                    {userMetadata.name}
+                  </div>
+                  <div className="text-[10px] text-[#5C7367]">
+                    {userMetadata.roleLabel}
+                  </div>
+                </div>
+                <ChevronDown className="w-3.5 h-3.5 text-[#738C7E]" />
+              </button>
+
+              {/* Role Switcher Menu */}
+              {showRoleDropdown && (
+                <div className="absolute right-0 mt-2 w-60 bg-white border border-[#E6EBE8] rounded-2xl shadow-xl p-2 z-50 text-xs animate-in fade-in">
+                  <div className="px-3 py-1.5 border-b border-[#F2F7F4] mb-1">
+                    <div className="text-[10px] uppercase font-bold text-[#738C7E] tracking-wider">
+                      Switch Role Portal
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => { setRole("patient"); setShowRoleDropdown(false); }}
+                    className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer ${
+                      role === "patient" ? "bg-[#E6F4EA] text-[#0A6640] font-bold" : "hover:bg-[#F7FAF8] text-[#142B21]"
+                    }`}
+                  >
+                    <span>Patient (Rishith S Gowda)</span>
+                    {role === "patient" && <CheckCircle2 className="w-3.5 h-3.5 text-[#0A6640]" />}
+                  </button>
+                  <button
+                    onClick={() => { setRole("doctor"); setShowRoleDropdown(false); }}
+                    className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer ${
+                      role === "doctor" ? "bg-[#E6F4EA] text-[#0A6640] font-bold" : "hover:bg-[#F7FAF8] text-[#142B21]"
+                    }`}
+                  >
+                    <span>Doctor (Dr. Evelyn Sterling)</span>
+                    {role === "doctor" && <CheckCircle2 className="w-3.5 h-3.5 text-[#0A6640]" />}
+                  </button>
+                  <button
+                    onClick={() => { setRole("hospital"); setShowRoleDropdown(false); }}
+                    className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer ${
+                      role === "hospital" ? "bg-[#E6F4EA] text-[#0A6640] font-bold" : "hover:bg-[#F7FAF8] text-[#142B21]"
+                    }`}
+                  >
+                    <span>Hospital Admin (Atreum)</span>
+                    {role === "hospital" && <CheckCircle2 className="w-3.5 h-3.5 text-[#0A6640]" />}
+                  </button>
                 </div>
               )}
             </div>
@@ -415,10 +493,30 @@ export const EmeraldAppShell: React.FC = () => {
                     activePatient={selectedDocPatient}
                     onSelectPatient={(p: AuthorizedPatientRecord) => setSelectedDocPatient(p)}
                     onRequestAccess={() => {}}
+                    onUploadReport={() => setDoctorTab("upload-report")}
                   />
                   <DoctorClinicalSummary
                     patient={selectedDocPatient}
                     onSaveToEhr={(_summaryText: string) => {}}
+                  />
+                </div>
+              )}
+
+              {doctorTab === "upload-report" && (
+                <div className="space-y-6">
+                  <DoctorReportUploader
+                    doctorName="Dr. Evelyn Sterling"
+                    doctorSpecialty="Preventive Cardiology & Internal Medicine"
+                    initialPatient={
+                      selectedDocPatient
+                        ? {
+                            name: selectedDocPatient.name,
+                            age: selectedDocPatient.age,
+                            gender: selectedDocPatient.gender,
+                            abhaId: selectedDocPatient.abhaId,
+                          }
+                        : null
+                    }
                   />
                 </div>
               )}

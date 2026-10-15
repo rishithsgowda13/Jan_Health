@@ -15,8 +15,32 @@ import {
   Paperclip,
   CheckCircle2,
   AlertTriangle,
+  Volume2,
+  VolumeX,
+  Mic,
+  MicOff,
+  Globe,
+  Radio,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  SUPPORTED_LANGUAGES,
+  SupportedLanguage,
+  speakText,
+  stopSpeaking,
+  isCurrentlySpeaking,
+  startVoiceRecognition,
+  isSttSupported,
+  isTtsSupported,
+} from "@/lib/textToSpeech";
+import {
+  LOCALIZED_CONTENT,
+  getLocalizedClinicalResponse,
+} from "@/lib/aiLanguageService";
+import {
+  queryPatientNotebookLm,
+  getPatientIndexedSources,
+} from "@/lib/notebookLmMedicalEngine";
 
 interface ChatMessage {
   id: string;
@@ -26,6 +50,7 @@ interface ChatMessage {
   sources?: string[];
   suggestedFollowUps?: string[];
   warning?: string;
+  langKey?: string;
 }
 
 export const FloatingChatbot: React.FC = () => {
@@ -35,36 +60,40 @@ export const FloatingChatbot: React.FC = () => {
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Initial greeting message tailored to current role
-  const getInitialMessages = (): ChatMessage[] => {
+  // Multi-Language State
+  const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>(
+    SUPPORTED_LANGUAGES[0] // English default
+  );
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+
+  // Text-To-Speech (TTS) State
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+
+  // Speech-To-Text (STT) State
+  const [isListening, setIsListening] = useState(false);
+  const voiceRecognitionRef = useRef<{ stop: () => void } | null>(null);
+
+  // Current localized content strings
+  const localized = LOCALIZED_CONTENT[selectedLanguage.key] || LOCALIZED_CONTENT.en;
+
+  // Initial greeting message tailored to current role & language
+  const getInitialMessages = (langKey: string = selectedLanguage.key): ChatMessage[] => {
+    const loc = LOCALIZED_CONTENT[langKey] || LOCALIZED_CONTENT.en;
+
     if (role === "doctor") {
       return [
         {
           id: "m-init-doc",
           sender: "ai",
-          text: "Hello Dr. Rao. I am your Clinical Decision Support companion. I can help verify extracted OCR data, summarize longitudinal trends for P. Sharma, or draft consultation notes.",
+          text: loc.initialGreetingDoctor,
           timestamp: "Just now",
           sources: ["EHR Intake Scope", "LOINC Registry"],
           suggestedFollowUps: [
-            "Summarize P. Sharma lipid trend",
-            "Why is A. Khan flagged critical?",
-            "Draft SOAP plan for dyslipidemia",
+            "Summarize Rishith S Gowda potassium trend",
+            "Why is serum creatinine elevated at 1.6 mg/dL?",
+            "Draft SOAP plan for Telmisartan ARB monitoring",
           ],
-        },
-      ];
-    } else if (role === "hospital") {
-      return [
-        {
-          id: "m-init-admin",
-          sender: "ai",
-          text: "Platform Operations AI online. How can I assist with OCR pipeline ingestion, model registry evaluation, or audit compliance?",
-          timestamp: "Just now",
-          sources: ["Model Registry v2.0", "ABDM Audit Stream"],
-          suggestedFollowUps: [
-            "Check OCR pipeline error rates",
-            "Review pending doctor credentials",
-            "Extraction drift benchmark status",
-          ],
+          langKey,
         },
       ];
     } else {
@@ -72,15 +101,11 @@ export const FloatingChatbot: React.FC = () => {
         {
           id: "m-init-pat",
           sender: "ai",
-          text: "Hello Priya! I'm your JAN Health AI assistant. I can explain your verified lab tests, clarify what your LDL 138 mg/dL and Triglycerides >400 mean, and help you prepare questions for Dr. Rao.",
+          text: loc.initialGreetingPatient,
           timestamp: "Just now",
-          sources: ["Lipid_scan.jpg (Verified 09 Sep)", "LOINC 13457-7"],
-          suggestedFollowUps: [
-            "Why is my LDL high?",
-            "Explain Triglycerides > 400",
-            "What should I ask Dr. Rao?",
-            "Is fasting required for lipid test?",
-          ],
+          sources: ["Verified Health Record", "CMP Dec 2024", "LOINC 2823-3"],
+          suggestedFollowUps: loc.sampleQuestions,
+          langKey,
         },
       ];
     }
@@ -88,10 +113,24 @@ export const FloatingChatbot: React.FC = () => {
 
   const [messages, setMessages] = useState<ChatMessage[]>(getInitialMessages());
 
-  // Reset or update greeting when role changes
+  // Reset or update greeting when role or language changes
   useEffect(() => {
-    setMessages(getInitialMessages());
-  }, [role]);
+    setMessages(getInitialMessages(selectedLanguage.key));
+    stopSpeaking();
+    setSpeakingMessageId(null);
+  }, [role, selectedLanguage.key]);
+
+  // Clean up speech when chatbot closes or unmounts
+  useEffect(() => {
+    if (!isOpen) {
+      stopSpeaking();
+      setSpeakingMessageId(null);
+      if (isListening && voiceRecognitionRef.current) {
+        voiceRecognitionRef.current.stop();
+        setIsListening(false);
+      }
+    }
+  }, [isOpen, isListening]);
 
   // Auto-scroll to bottom of messages
   useEffect(() => {
@@ -99,6 +138,52 @@ export const FloatingChatbot: React.FC = () => {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, isOpen, isTyping]);
+
+  // Handle Text-To-Speech Play / Stop
+  const handleToggleSpeech = (msgId: string, text: string) => {
+    if (speakingMessageId === msgId) {
+      stopSpeaking();
+      setSpeakingMessageId(null);
+    } else {
+      stopSpeaking();
+      const started = speakText(
+        text,
+        selectedLanguage.code,
+        () => setSpeakingMessageId(msgId),
+        () => setSpeakingMessageId(null),
+        () => setSpeakingMessageId(null)
+      );
+      if (!started) {
+        setSpeakingMessageId(null);
+      }
+    }
+  };
+
+  // Handle Voice Input (Speech-to-Text)
+  const handleToggleVoiceInput = () => {
+    if (isListening) {
+      voiceRecognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    setIsListening(true);
+    const recognition = startVoiceRecognition(
+      selectedLanguage.code,
+      (transcript) => {
+        setInput(transcript);
+        setIsListening(false);
+      },
+      () => {
+        setIsListening(false);
+      },
+      () => {
+        setIsListening(false);
+      }
+    );
+
+    voiceRecognitionRef.current = recognition;
+  };
 
   const handleSendMessage = (textToSend?: string) => {
     const text = (textToSend || input).trim();
@@ -109,73 +194,47 @@ export const FloatingChatbot: React.FC = () => {
       sender: "user",
       text,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      langKey: selectedLanguage.key,
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setIsTyping(true);
 
-    // Simulate grounded clinical AI response
+    // Stop listening if user sent
+    if (isListening) {
+      voiceRecognitionRef.current?.stop();
+      setIsListening(false);
+    }
+
     setTimeout(() => {
-      let aiResponseText = "";
-      let sources: string[] = [];
-      let followUps: string[] = [];
-
-      const lower = text.toLowerCase();
-
-      if (lower.includes("ldl") || lower.includes("cholesterol")) {
-        aiResponseText =
-          "Your verified lipid report shows LDL Cholesterol at 138 mg/dL (up from 121 mg/dL in March). Lab target range is below 100 mg/dL. While elevated, a single value is not a diagnosis. Factors such as diet, hydration, and fasting state can influence this result. Dr. Rao will evaluate this in context with your cardiovascular risk profile.";
-        sources = ["Lipid_scan p1", "LOINC 13457-7 (LDL Chol)"];
-        followUps = ["Is fasting required for re-test?", "What questions for Dr. Rao?", "Show historical trend"];
-      } else if (lower.includes("triglyceride") || lower.includes("tg")) {
-        aiResponseText =
-          "Triglycerides are reported as > 400 mg/dL (standard target is < 150 mg/dL). High triglycerides are often correlated with dietary sugars, refined carbohydrates, and non-fasting draws. It is recommended to verify whether this sample was drawn after an 8–12 hour fast.";
-        sources = ["Lipid_scan.jpg", "LOINC 2571-8"];
-        followUps = ["Can diet lower triglycerides?", "Repeat fasting lipid panel"];
-      } else if (lower.includes("fasting")) {
-        aiResponseText =
-          "Yes. Full lipid panels, particularly triglycerides and calculated LDL, are most accurate after an 8–12 hour fast (water only). Discuss with Dr. Rao whether to repeat your lipid profile in a strictly fasting state.";
-        sources = ["ICMR Clinical Biochemistry Guidelines 2024"];
-        followUps = ["Add to appointment prep checklist", "Share this question with Dr. Rao"];
-      } else if (lower.includes("dr. rao") || lower.includes("appointment") || lower.includes("question")) {
-        aiResponseText =
-          "Here are 3 prioritized questions for your consult with Dr. Rao on 20 Oct:\n1. 'Should we repeat the lipid panel after a strict 12-hour fast to verify the >400 triglycerides?'\n2. 'Does my LDL increase from 121 to 138 warrant lifestyle intervention or medication?'\n3. 'Would an ApoB or Lp(a) test provide clearer cardiovascular risk stratification?'";
-        sources = ["Appointment Prep Summary", "Cardiology Intake Protocol"];
-        followUps = ["Export questions to PDF", "Check Dr. Rao sharing status"];
-      } else if (role === "doctor") {
-        aiResponseText =
-          `Clinical Synthesis for Dr. Rao: Patient Priya Sharma demonstrates progressive dyslipidemia with LDL increase from 121 to 138 mg/dL over 6 months and TG >400 mg/dL. OCR confidence verified for 3/4 parameters with 1 unresolved HDL snippet requiring confirmation. Preliminary recommendation: order fasting repeat lipid profile and liver function panel before considering statin therapy.`;
-        sources = ["EHR Longitudinal Repository", "AI Draft Consult Note"];
-        followUps = ["Insert into SOAP Consultation Note", "Verify unresolved HDL snippet"];
-      } else if (role === "hospital") {
-        aiResponseText =
-          `Telemetry status: OCR v[1.4] pipeline is running in Production with 99.8% uptime. 1 job currently flagged for password encryption. Model v[2.0] staging candidate demonstrates 94.6% extraction accuracy on the locked test set. Zero drift detected in the last 24 hours.`;
-        sources = ["Pipeline Telemetry", "Model Quality Benchmark"];
-        followUps = ["Approve v2.0 to Production", "Inspect password-protected failure"];
-      } else {
-        aiResponseText =
-          `I reviewed your records regarding "${text}". Based on your verified health profile, all extracted metrics are stored securely under your ABHA consent. You can discuss this further during your consultation or review the trends section.`;
-        sources = ["Verified Patient Profile", "ABDM Health Records"];
-        followUps = ["Explain my latest lab results", "View LDL trend curve"];
-      }
+      // Evaluate strictly against NotebookLM patient documents
+      const notebookRes = queryPatientNotebookLm(
+        text,
+        patient,
+        selectedLanguage.key
+      );
 
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
         sender: "ai",
-        text: aiResponseText,
+        text: notebookRes.answer,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        sources,
-        suggestedFollowUps: followUps,
+        sources: notebookRes.citedSources.map((s) => `[Source ${s.index}] ${s.title}`),
+        suggestedFollowUps: notebookRes.followUps,
+        warning: !notebookRes.isGroundedInRecords ? "Out of patient records" : undefined,
+        langKey: selectedLanguage.key,
       };
 
       setMessages((prev) => [...prev, aiMsg]);
       setIsTyping(false);
-    }, 700);
+    }, 450);
   };
 
   const resetChat = () => {
-    setMessages(getInitialMessages());
+    stopSpeaking();
+    setSpeakingMessageId(null);
+    setMessages(getInitialMessages(selectedLanguage.key));
   };
 
   return (
@@ -187,39 +246,84 @@ export const FloatingChatbot: React.FC = () => {
         <div
           role="dialog"
           aria-label="JAN HEALTH AI Companion Chat"
-          className="fixed bottom-24 right-5 sm:right-6 z-50 w-[380px] max-w-[calc(100vw-2.5rem)] h-[560px] max-h-[calc(100vh-8rem)] bg-white rounded-3xl shadow-[0_20px_50px_rgba(10,102,64,0.18)] border border-[#D9E5DE] flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200"
+          className="fixed bottom-24 right-5 sm:right-6 z-50 w-[400px] max-w-[calc(100vw-2rem)] h-[580px] max-h-[calc(100vh-7rem)] bg-white rounded-3xl shadow-[0_20px_50px_rgba(10,102,64,0.18)] border border-[#D9E5DE] flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200"
         >
           {/* Header */}
-          <div className="bg-[#0A6640] text-white p-4 flex items-center justify-between shrink-0 shadow-xs">
-            <div className="flex items-center space-x-3">
+          <div className="bg-[#0A6640] text-white p-3.5 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="flex items-center space-x-2.5">
               <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-xs flex items-center justify-center font-bold text-white text-base border border-white/20">
                 J
               </div>
               <div>
-                <div className="flex items-center space-x-2">
-                  <span className="font-bold text-sm tracking-tight">JAN AI Companion</span>
+                <div className="flex items-center space-x-1.5">
+                  <span className="font-bold text-sm tracking-tight">
+                    {localized.aiCompanionTitle}
+                  </span>
                   <Badge className="bg-[#E6F4EA] text-[#0A6640] text-[9px] px-1.5 py-0 font-bold border-none">
-                    Live
+                    TTS Active
                   </Badge>
                 </div>
                 <div className="text-[10px] text-emerald-100 flex items-center space-x-1.5 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                  <span>ABDM Record Grounded · {role.toUpperCase()} Scope</span>
+                  <span>{selectedLanguage.flag} {selectedLanguage.nativeName} ({selectedLanguage.name})</span>
                 </div>
               </div>
             </div>
 
             <div className="flex items-center space-x-1 text-white/80">
+              {/* Language Selector Dropdown Button */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowLanguagePicker(!showLanguagePicker)}
+                  title="Switch Language"
+                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1 transition-colors"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span className="text-[11px] font-bold">{selectedLanguage.key.toUpperCase()}</span>
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+
+                {/* Dropdown Menu */}
+                {showLanguagePicker && (
+                  <div className="absolute right-0 mt-1 w-44 bg-white text-[#142B21] rounded-2xl shadow-xl border border-[#D9E5DE] py-1.5 z-50 animate-in fade-in zoom-in-95">
+                    <div className="px-3 py-1 text-[10px] font-bold text-[#5C7367] uppercase tracking-wider border-b border-[#F2F7F4]">
+                      Choose Language
+                    </div>
+                    {SUPPORTED_LANGUAGES.map((lang) => (
+                      <button
+                        key={lang.key}
+                        onClick={() => {
+                          setSelectedLanguage(lang);
+                          setShowLanguagePicker(false);
+                        }}
+                        className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-[#F2F7F4] transition-colors ${
+                          selectedLanguage.key === lang.key
+                            ? "bg-[#E6F4EA] text-[#0A6640] font-bold"
+                            : "text-[#2B3F35]"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>{lang.flag}</span>
+                          <span>{lang.nativeName}</span>
+                        </span>
+                        <span className="text-[10px] text-[#738C7E]">{lang.name.split(" ")[0]}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <button
                 onClick={resetChat}
                 title="Restart conversation"
                 className="p-1.5 rounded-lg hover:bg-white/15 hover:text-white transition-colors"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5" />
               </button>
+
               <button
                 onClick={() => setIsOpen(false)}
-                title="Close chatbot"
+                title="Close chat"
                 className="p-1.5 rounded-lg hover:bg-white/15 hover:text-white transition-colors"
               >
                 <X className="w-4 h-4" />
@@ -227,16 +331,14 @@ export const FloatingChatbot: React.FC = () => {
             </div>
           </div>
 
-          {/* Context pill banner */}
-          <div className="bg-[#F2F7F4] border-b border-[#E6EBE8] px-4 py-1.5 flex items-center justify-between text-[11px] text-[#4A6357]">
-            <div className="flex items-center space-x-1.5 truncate">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0A6640] shrink-0" />
-              <span className="truncate">
-                Grounded on: <strong className="text-[#142B21]">Lipid_scan (09 Sep)</strong>
-              </span>
-            </div>
-            <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#D9E5DE] font-medium text-[#0A6640] shrink-0">
-              256-bit AES
+          {/* Privacy & Scope Ribbon */}
+          <div className="bg-[#E6F4EA] px-3.5 py-1.5 border-b border-[#A8D5B5]/60 flex items-center justify-between text-[10px] text-[#0A6640] font-semibold shrink-0">
+            <span className="flex items-center space-x-1.5 truncate">
+              <Sparkles className="w-3 h-3 text-[#0A6640] shrink-0" />
+              <span>NotebookLM Mode · Strictly Grounded in Rishith S Gowda's Records</span>
+            </span>
+            <span className="text-[10px] bg-white text-[#0A6640] px-1.5 py-0.2 rounded font-mono font-bold shrink-0 border border-[#A8D5B5]">
+              {selectedLanguage.code}
             </span>
           </div>
 
@@ -244,6 +346,8 @@ export const FloatingChatbot: React.FC = () => {
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs bg-[#FBFDFC]">
             {messages.map((msg) => {
               const isAi = msg.sender === "ai";
+              const isSpeakingThis = speakingMessageId === msg.id;
+
               return (
                 <div
                   key={msg.id}
@@ -264,9 +368,11 @@ export const FloatingChatbot: React.FC = () => {
 
                   {/* Bubble */}
                   <div
-                    className={`max-w-[82%] space-y-1.5 rounded-2xl p-3 leading-relaxed ${
+                    className={`max-w-[85%] space-y-1.5 rounded-2xl p-3 leading-relaxed ${
                       isAi
-                        ? "bg-white text-[#142B21] border border-[#E6EBE8] shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+                        ? isSpeakingThis
+                          ? "bg-[#F0FDF4] text-[#142B21] border-2 border-[#0A6640] shadow-md ring-2 ring-[#0A6640]/20"
+                          : "bg-white text-[#142B21] border border-[#E6EBE8] shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
                         : "bg-[#0A6640] text-white font-medium shadow-xs"
                     }`}
                   >
@@ -275,7 +381,9 @@ export const FloatingChatbot: React.FC = () => {
                     {/* Sources / Citations */}
                     {isAi && msg.sources && msg.sources.length > 0 && (
                       <div className="pt-1 mt-1 border-t border-[#F2F7F4] flex flex-wrap gap-1">
-                        <span className="text-[10px] text-[#738C7E] font-medium mr-1">Sources:</span>
+                        <span className="text-[10px] text-[#738C7E] font-medium mr-1">
+                          {localized.sourcesLabel}:
+                        </span>
                         {msg.sources.map((src, i) => (
                           <span
                             key={i}
@@ -287,12 +395,37 @@ export const FloatingChatbot: React.FC = () => {
                       </div>
                     )}
 
-                    <div
-                      className={`text-[9px] ${
-                        isAi ? "text-[#738C7E]" : "text-emerald-100"
-                      } text-right`}
-                    >
-                      {msg.timestamp}
+                    {/* Action Bar: Text-To-Speech Button + Timestamp */}
+                    <div className="flex items-center justify-between pt-1 text-[10px]">
+                      {isAi ? (
+                        <button
+                          onClick={() => handleToggleSpeech(msg.id, msg.text)}
+                          title={isSpeakingThis ? "Stop speaking" : "Listen in " + selectedLanguage.name}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all ${
+                            isSpeakingThis
+                              ? "bg-[#0A6640] text-white shadow-xs animate-pulse"
+                              : "bg-[#F2F7F4] text-[#0A6640] hover:bg-[#E6F4EA]"
+                          }`}
+                        >
+                          {isSpeakingThis ? (
+                            <>
+                              <VolumeX className="w-3 h-3" />
+                              <span>{localized.speakingLabel}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3 h-3" />
+                              <span>{localized.listenLabel}</span>
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+
+                      <span className={isAi ? "text-[#738C7E]" : "text-emerald-100"}>
+                        {msg.timestamp}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -315,7 +448,7 @@ export const FloatingChatbot: React.FC = () => {
                     className="w-1.5 h-1.5 rounded-full bg-[#0A6640] animate-bounce"
                     style={{ animationDelay: "300ms" }}
                   />
-                  <span className="text-[11px] text-[#5C7367] ml-1">Analyzing records...</span>
+                  <span className="text-[11px] text-[#5C7367] ml-1">{localized.analyzingText}</span>
                 </div>
               </div>
             )}
@@ -325,7 +458,7 @@ export const FloatingChatbot: React.FC = () => {
               messages[messages.length - 1]?.suggestedFollowUps && (
                 <div className="pt-2 space-y-1.5">
                   <span className="text-[10px] font-bold text-[#738C7E] uppercase tracking-wider block">
-                    Suggested Questions
+                    {localized.suggestedQuestionsTitle}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {messages[messages.length - 1].suggestedFollowUps?.map((prompt, i) => (
@@ -344,6 +477,22 @@ export const FloatingChatbot: React.FC = () => {
             <div ref={messagesEndRef} />
           </div>
 
+          {/* Voice Input Active Banner */}
+          {isListening && (
+            <div className="bg-rose-50 border-t border-rose-200 px-3.5 py-2 flex items-center justify-between text-xs text-rose-800 animate-pulse">
+              <span className="flex items-center gap-1.5 font-bold">
+                <Radio className="w-3.5 h-3.5 text-rose-600 animate-spin" />
+                <span>{localized.listeningLabel} ({selectedLanguage.nativeName})...</span>
+              </span>
+              <button
+                onClick={handleToggleVoiceInput}
+                className="text-xs font-bold text-rose-700 hover:underline"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+
           {/* Input Footer */}
           <div className="p-3 bg-white border-t border-[#E6EBE8] space-y-2 shrink-0">
             <form
@@ -351,72 +500,82 @@ export const FloatingChatbot: React.FC = () => {
                 e.preventDefault();
                 handleSendMessage();
               }}
-              className="flex items-center space-x-2"
+              className="flex items-center space-x-1.5"
             >
-              <input
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  role === "doctor"
-                    ? "Ask about patient EHR, SOAP note..."
-                    : role === "hospital"
-                    ? "Query OCR telemetry, audit log..."
-                    : "Ask about your reports, LDL, questions..."
-                }
-                className="flex-1 bg-[#F7FAF8] hover:bg-[#F2F7F4] focus:bg-white text-xs text-[#142B21] px-3.5 py-2.5 rounded-xl border border-[#D9E5DE] focus:border-[#0A6640] focus:ring-1 focus:ring-[#0A6640] outline-hidden placeholder:text-[#738C7E] transition-all"
-              />
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={localized.inputPlaceholder}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-[#D9E5DE] bg-[#F7FAF8] placeholder-[#738C7E] text-[#142B21] focus:outline-none focus:ring-1 focus:ring-[#0A6640] focus:border-[#0A6640] focus:bg-white transition-colors"
+                />
+              </div>
+
+              {/* Voice Input (STT) Button */}
+              {isSttSupported() && (
+                <button
+                  type="button"
+                  onClick={handleToggleVoiceInput}
+                  title={isListening ? "Stop voice input" : localized.voiceInputLabel}
+                  className={`p-2.5 rounded-xl border transition-colors ${
+                    isListening
+                      ? "bg-rose-600 text-white border-rose-600 animate-pulse"
+                      : "bg-[#F2F7F4] text-[#0A6640] border-[#D9E5DE] hover:bg-[#E6F4EA]"
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+              )}
+
+              {/* Send Button */}
               <button
                 type="submit"
                 disabled={!input.trim() || isTyping}
-                className="w-9 h-9 rounded-xl bg-[#0A6640] hover:bg-[#085233] disabled:opacity-50 text-white flex items-center justify-center shrink-0 shadow-xs transition-colors"
-                title="Send message"
+                title="Send query"
+                className={`p-2.5 rounded-xl flex items-center justify-center transition-all ${
+                  input.trim() && !isTyping
+                    ? "bg-[#0A6640] text-white hover:bg-[#085233] shadow-xs cursor-pointer"
+                    : "bg-[#F2F7F4] text-[#889B91] cursor-not-allowed border border-[#D9E5DE]"
+                }`}
               >
                 <Send className="w-4 h-4" />
               </button>
             </form>
 
-            <p className="text-[9.5px] text-[#738C7E] text-center leading-tight">
-              AI companion supports clinical judgment and health literacy. Not an independent medical diagnosis.
-            </p>
+            <div className="flex items-center justify-between text-[10px] text-[#738C7E] px-1">
+              <span className="truncate">{localized.disclaimerText}</span>
+              <span className="font-semibold text-[#0A6640] shrink-0 ml-1">
+                {selectedLanguage.flag} {selectedLanguage.key.toUpperCase()}
+              </span>
+            </div>
           </div>
         </div>
       )}
 
       {/* =========================================================================
-          FLOATING CIRCULAR BUTTON (BOTTOM RIGHT)
+          FLOATING TRIGGER BUTTON (CORNER BUTTON)
       ========================================================================= */}
-      <div className="fixed bottom-6 right-6 z-50">
+      <div className="fixed bottom-6 right-6 z-40">
         <button
           onClick={() => setIsOpen(!isOpen)}
-          aria-label={isOpen ? "Close AI chat" : "Open JAN HEALTH AI chat"}
-          className={`w-14 h-14 rounded-full flex items-center justify-center text-white shadow-[0_10px_25px_rgba(10,102,64,0.35)] transition-all duration-300 transform hover:scale-110 active:scale-95 group relative ${
-            isOpen ? "bg-[#142B21] hover:bg-black rotate-90" : "bg-[#0A6640] hover:bg-[#085233]"
+          aria-label={isOpen ? "Close AI Companion" : "Open Jan Health AI Companion"}
+          className={`flex items-center space-x-2.5 px-4 py-3 rounded-full shadow-[0_10px_25px_rgba(10,102,64,0.3)] transition-all transform hover:scale-105 active:scale-95 ${
+            isOpen
+              ? "bg-[#142B21] text-white border-2 border-white/20"
+              : "bg-[#0A6640] text-white border-2 border-[#A8D5B5]/60 hover:bg-[#085233]"
           }`}
         >
-          {/* Active Ping Indicator Ring when closed */}
-          {!isOpen && (
-            <span className="absolute -top-1 -right-1 flex h-4 w-4">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-4 w-4 bg-[#0A6640] border-2 border-white items-center justify-center">
-                <span className="w-1.5 h-1.5 rounded-full bg-white" />
-              </span>
-            </span>
-          )}
-
-          {/* Button Icon */}
-          {isOpen ? (
-            <X className="w-6 h-6 transition-transform" />
-          ) : (
-            <Sparkles className="w-6 h-6 transition-transform group-hover:rotate-12" />
-          )}
-
-          {/* Hover Tooltip */}
-          {!isOpen && (
-            <span className="absolute right-16 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#142B21] text-white text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none shadow-md">
-              JAN Health AI Chat
-            </span>
-          )}
+          <div className="relative">
+            <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0A6640]" />
+          </div>
+          <span className="font-bold text-xs tracking-tight">
+            {isOpen ? "Close AI" : "Jan AI Companion"}
+          </span>
+          <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-white/20 font-bold">
+            {selectedLanguage.flag} {selectedLanguage.key.toUpperCase()}
+          </span>
         </button>
       </div>
     </>

@@ -19,6 +19,7 @@ import {
   PhoneCall,
   History,
   X,
+  UploadCloud,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,18 +31,23 @@ export const DoctorWorkspaceHeader: React.FC<{
   onSelectPatient: (pat: AuthorizedPatientRecord) => void;
   onRequestAccess: (abhaOrName: string) => void;
   onOpenAiHistory?: () => void;
-}> = ({ patients, activePatient, onSelectPatient, onRequestAccess, onOpenAiHistory }) => {
+  onUploadReport?: () => void;
+}> = ({ patients, activePatient, onSelectPatient, onRequestAccess, onOpenAiHistory, onUploadReport }) => {
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [requestAbhaInput, setRequestAbhaInput] = useState("");
   const [showRequestModal, setShowRequestModal] = useState(false);
 
-  const filtered = patients.filter(
-    (p) =>
+  const qClean = searchQuery.replace(/[\s-]/g, "").toLowerCase();
+  const filtered = patients.filter((p) => {
+    const pAbhaClean = p.abhaId.replace(/[\s-]/g, "").toLowerCase();
+    return (
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.abhaId.includes(searchQuery) ||
+      p.abhaId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (qClean.length > 0 && pAbhaClean.includes(qClean)) ||
       p.chiefComplaint.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+    );
+  });
 
   const handleRequestSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +152,17 @@ export const DoctorWorkspaceHeader: React.FC<{
             </Button>
           )}
 
+          {onUploadReport && (
+            <Button
+              size="sm"
+              onClick={onUploadReport}
+              className="h-8 px-3 text-xs bg-[#0A6640] hover:bg-[#085233] text-white font-semibold shadow-xs flex items-center space-x-1.5 cursor-pointer"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Upload Report</span>
+            </Button>
+          )}
+
           <Button
             size="sm"
             onClick={() => setShowSearchModal(true)}
@@ -224,11 +241,29 @@ export const DoctorWorkspaceHeader: React.FC<{
                     </p>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    <span className="text-[10px] text-emerald-800 font-medium block">
-                      {pat.accessGrantedUntil}
-                    </span>
-                    <span className="text-[10px] text-slate-400">Last: {pat.lastVisit}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right">
+                      <span className="text-[10px] text-emerald-800 font-medium block">
+                        {pat.accessGrantedUntil}
+                      </span>
+                      <span className="text-[10px] text-slate-400">Last: {pat.lastVisit}</span>
+                    </div>
+
+                    {onUploadReport && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPatient(pat);
+                          setShowSearchModal(false);
+                          onUploadReport();
+                        }}
+                        className="px-2.5 py-1 bg-[#E6F4EA] hover:bg-[#D4EDDA] border border-[#A8D5B5] text-[#0A6640] rounded-lg font-bold text-[11px] flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                      >
+                        <UploadCloud className="w-3 h-3" />
+                        Upload
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

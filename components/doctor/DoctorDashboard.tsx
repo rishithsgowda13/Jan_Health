@@ -319,6 +319,16 @@ export const DoctorDashboard: React.FC = () => {
         <DoctorReportUploader
           doctorName="Dr. Evelyn Sterling"
           doctorSpecialty="Preventive Cardiology & Internal Medicine"
+          initialPatient={
+            activeAuthorizedPatient
+              ? {
+                  name: activeAuthorizedPatient.name,
+                  age: activeAuthorizedPatient.age,
+                  gender: activeAuthorizedPatient.gender,
+                  abhaId: activeAuthorizedPatient.abhaId,
+                }
+              : null
+          }
         />
       )}
 
@@ -489,6 +499,14 @@ export const DoctorDashboard: React.FC = () => {
                   >
                     <ShieldAlert className="w-3.5 h-3.5 mr-1 text-rose-600" />
                     Emergency Break-Glass
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => setActiveTab("uploadReport")}
+                    className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5 mr-1" />
+                    Upload Report for Patient
                   </Button>
                   <Button
                     size="sm"

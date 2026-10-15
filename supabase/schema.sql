@@ -265,6 +265,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   priority    TEXT DEFAULT 'normal' CHECK (priority IN ('low','normal','high','critical')),
   action_url  TEXT,
   created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- 1.15 DOCTOR REPORT UPLOAD REQUESTS & CONSENT TRACKING
 -- (Stores doctor uploads submitted for a patient ABHA ID, pending patient approval/denial)
 CREATE TABLE IF NOT EXISTS doctor_report_requests (
@@ -487,24 +489,26 @@ ALTER TABLE connected_health_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hospitals                ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ekyc_queue               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_companion_messages    ENABLE ROW LEVEL SECURITY;
-ALTER TABLE notifications            ENABLE ROW LEVEL SECURITY;
-ALTER TABLE training_datasets        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE training_datasets          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE doctor_report_requests     ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "anon_all_patients"          ON patients                 FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_vitals"            ON vitals_history           FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_biomarkers"        ON biomarkers               FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_reports"           ON uploaded_reports         FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_prescriptions"     ON prescriptions            FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_appointments"      ON appointments             FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_queue"             ON doctor_queue             FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_break_glass"       ON break_glass_alerts       FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_audit"             ON clinical_audit_logs      FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_health_sources"    ON connected_health_sources FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_hospitals"         ON hospitals                FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_ekyc"             ON ekyc_queue               FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_ai_messages"       ON ai_companion_messages    FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_notifications"     ON notifications            FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "anon_all_training_datasets" ON training_datasets        FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_patients"            ON patients                 FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_vitals"              ON vitals_history           FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_biomarkers"          ON biomarkers               FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_reports"             ON uploaded_reports         FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_prescriptions"       ON prescriptions            FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_appointments"        ON appointments             FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_queue"               ON doctor_queue             FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_break_glass"         ON break_glass_alerts       FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_audit"               ON clinical_audit_logs      FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_health_sources"      ON connected_health_sources FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_hospitals"           ON hospitals                FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_ekyc"               ON ekyc_queue               FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_ai_messages"         ON ai_companion_messages    FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_notifications"       ON notifications            FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_training_datasets"   ON training_datasets        FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "anon_all_doctor_rpt_requests" ON doctor_report_requests   FOR ALL USING (true) WITH CHECK (true);
 
 -- ════════════════════════════════════════════════════════════════════
 -- SECTION 4.2 · SUPABASE STORAGE BUCKET: training-datasets
@@ -552,6 +556,55 @@ BEGIN
       ON storage.objects FOR UPDATE
       TO anon, authenticated, service_role
       USING (bucket_id = 'training-datasets');
+  END IF;
+END $$;
+
+-- ════════════════════════════════════════════════════════════════════
+-- SECTION 4.3 · SUPABASE STORAGE BUCKET: doctor-reports
+-- Stores PDF/JPG/PNG files uploaded by doctors for patient consent flow
+-- ════════════════════════════════════════════════════════════════════
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'doctor-reports',
+  'doctor-reports',
+  true,
+  31457280,
+  ARRAY['application/pdf', 'image/jpeg', 'image/png']
+)
+ON CONFLICT (id) DO UPDATE SET
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow read doctor-reports bucket'
+  ) THEN
+    CREATE POLICY "Allow read doctor-reports bucket"
+      ON storage.objects FOR SELECT
+      TO anon, authenticated
+      USING (bucket_id = 'doctor-reports');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow insert doctor-reports bucket'
+  ) THEN
+    CREATE POLICY "Allow insert doctor-reports bucket"
+      ON storage.objects FOR INSERT
+      TO anon, authenticated, service_role
+      WITH CHECK (bucket_id = 'doctor-reports');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow update doctor-reports bucket'
+  ) THEN
+    CREATE POLICY "Allow update doctor-reports bucket"
+      ON storage.objects FOR UPDATE
+      TO anon, authenticated, service_role
+      USING (bucket_id = 'doctor-reports');
   END IF;
 END $$;
 

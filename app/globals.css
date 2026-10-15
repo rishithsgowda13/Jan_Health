@@ -76,3 +76,136 @@ body {
 .emerald-soft-gradient {
   background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #ffffff 100%);
 }
+
+/* =========================================================================
+   REFINED VISUAL STYLES IMPORTED FROM Riddhisingh10/Jan-Health
+   ========================================================================= */
+
+:root {
+  --primary-teal: #0f766e;
+  --primary-teal-dark: #115e59;
+  --primary-teal-darker: #042f2e;
+  --primary-teal-light: #14b8a6;
+  --primary-teal-mint: #2dd4bf;
+  --primary-teal-subtle: #ccfbf1;
+  --primary-teal-surface: #f0fdfa;
+  --shadow-card: 0 10px 30px -5px rgba(15, 118, 110, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-elevated: 0 20px 40px -10px rgba(15, 118, 110, 0.18);
+  --transition-smooth: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Refined Gradient Header Banner */
+.portal-header-gradient {
+  background: linear-gradient(175deg, #0d5c58 0%, #0f766e 65%, #14b8a6 100%);
+  color: #ffffff;
+  border-radius: 28px;
+  position: relative;
+  box-shadow: 0 12px 36px -8px rgba(15, 118, 110, 0.25);
+}
+
+/* Frosted Citizen Avatar Badge */
+.citizen-avatar-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 6px 14px 6px 6px;
+  border-radius: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: var(--transition-smooth);
+}
+
+.citizen-avatar-badge:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.citizen-avatar-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0f766e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  border: 2px solid #ffffff;
+}
+
+/* Frosted Circular Action Button */
+.icon-action-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  position: relative;
+}
+
+.icon-action-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Refined Pill Toggle Bar */
+.pill-toggle-group {
+  display: flex;
+  background: #f1f5f9;
+  border-radius: 20px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.pill-toggle-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.pill-toggle-btn.active {
+  background: #ffffff;
+  color: #0f766e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Floating Hero Card */
+.hero-floating-card {
+  background: #ffffff;
+  border-radius: 24px;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: var(--shadow-card);
+  transition: var(--transition-smooth);
+}
+
+.hero-floating-card:hover {
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-2px);
+}
+
+/* Hover Elevation for Cards */
+.card-hover-elevate {
+  transition: var(--transition-smooth);
+}
+
+.card-hover-elevate:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -6px rgba(15, 118, 110, 0.12);
+}
+

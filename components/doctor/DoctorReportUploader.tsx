@@ -30,6 +30,12 @@ import {
 interface DoctorReportUploaderProps {
   doctorName: string;
   doctorSpecialty?: string;
+  initialPatient?: {
+    name: string;
+    age: number;
+    gender: string;
+    abhaId: string;
+  } | null;
 }
 
 // Known patients (in a real app, fetched via ABHA gateway)
@@ -54,19 +60,20 @@ type Step = "search" | "upload" | "sent";
 export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
   doctorName,
   doctorSpecialty = "Internal Medicine",
+  initialPatient = null,
 }) => {
   // ── Step state ──────────────────────────────────────────────────────────
-  const [step, setStep] = useState<Step>("search");
+  const [step, setStep] = useState<Step>(initialPatient ? "upload" : "search");
 
   // ── ABHA search ─────────────────────────────────────────────────────────
-  const [abhaInput, setAbhaInput] = useState("");
+  const [abhaInput, setAbhaInput] = useState(initialPatient?.abhaId || "");
   const [searching, setSearching] = useState(false);
   const [foundPatient, setFoundPatient] = useState<{
     name: string;
     age: number;
     gender: string;
     abhaId: string;
-  } | null>(null);
+  } | null>(initialPatient ?? null);
   const [searchError, setSearchError] = useState("");
 
   // ── Upload form ──────────────────────────────────────────────────────────
@@ -93,43 +100,74 @@ export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
   };
 
   // ── Handlers ─────────────────────────────────────────────────────────────
-  const handleSearch = async () => {
-    const q = abhaInput.trim().replace(/\s/g, "");
-    if (!q) {
-      setSearchError("Please enter a valid ABHA ID (e.g. 91-5366-3824-6028).");
+  const handleSearch = async (overrideQuery?: string) => {
+    const raw = (overrideQuery ?? abhaInput).trim();
+    if (!raw) {
+      setSearchError("Please enter a valid patient name or ABHA ID (e.g. Rishith S Gowda or 91-5366-3824-6028).");
       return;
     }
     setSearching(true);
     setSearchError("");
     setFoundPatient(null);
 
-    // Simulate ABHA gateway lookup (real: call ABDM API)
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise((r) => setTimeout(r, 300));
+
+    const qLower = raw.toLowerCase();
+    const qClean = raw.replace(/[\s-]/g, "");
+
+    // 1. Direct name or ABHA match for Rishith S Gowda
+    if (
+      qLower.includes("rishith") ||
+      qLower.includes("gowda") ||
+      qClean.includes("91536638246028") ||
+      raw.includes("91-5366-3824-6028")
+    ) {
+      setFoundPatient({
+        name: "Rishith S Gowda",
+        age: 21,
+        gender: "Male",
+        abhaId: "91-5366-3824-6028",
+      });
+      setSearching(false);
+      return;
+    }
 
     const match =
-      KNOWN_ABHA_PATIENTS[q] ||
-      KNOWN_ABHA_PATIENTS[q.replace(/-/g, "")] ||
-      KNOWN_ABHA_PATIENTS[q + "@abdm"];
+      KNOWN_ABHA_PATIENTS[raw] ||
+      KNOWN_ABHA_PATIENTS[qClean] ||
+      KNOWN_ABHA_PATIENTS[raw + "@abdm"];
 
     if (match) {
       setFoundPatient({ ...match, abhaId: "91-5366-3824-6028" });
     } else {
-      // Demo fallback: treat any 14-digit number as a new patient
-      const digitOnly = q.replace(/\D/g, "");
+      // Demo fallback: treat any 10+ digit number as a verified patient
+      const digitOnly = raw.replace(/\D/g, "");
       if (digitOnly.length >= 10) {
         setFoundPatient({
           name: "Patient (ABHA Verified)",
           age: 0,
           gender: "Unknown",
-          abhaId: q,
+          abhaId: raw,
         });
       } else {
         setSearchError(
-          "No patient found for this ABHA ID. Ensure the ID is correct or request patient consent via ABDM gateway."
+          "No patient found for this search. Try 'Rishith S Gowda' or enter ABHA ID: 91-5366-3824-6028."
         );
       }
     }
     setSearching(false);
+  };
+
+  const handleSelectRishith = () => {
+    setAbhaInput("91-5366-3824-6028");
+    setFoundPatient({
+      name: "Rishith S Gowda",
+      age: 21,
+      gender: "Male",
+      abhaId: "91-5366-3824-6028",
+    });
+    setSearchError("");
+    setStep("upload");
   };
 
   const handleFileChange = (file: File) => {
@@ -138,6 +176,17 @@ export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
       return;
     }
     setSelectedFile(file);
+  };
+
+  const handleAttachDemoFile = () => {
+    const demoContent = "CLINICAL DIAGNOSTIC REPORT\nPatient: Rishith S Gowda\nABHA: 91-5366-3824-6028\nDoctor: Dr. Evelyn Sterling, MD, FACC\nCategory: Cardiovascular & Biochemistry\nTest: Complete Lipid Profile & Cardiac Biomarkers\nTotal Cholesterol: 184 mg/dL\nHDL: 48 mg/dL\nLDL: 112 mg/dL\nTriglycerides: 142 mg/dL\nhs-CRP: 1.1 mg/L\nClinical Assessment: Normal cardiac biomarkers. Follow-up review approved.";
+    const blob = new Blob([demoContent], { type: "application/pdf" });
+    const file = new File([blob], "Dr_Sterling_Cardio_Lipid_Profile.pdf", { type: "application/pdf" });
+    setSelectedFile(file);
+    if (!clinicalNote) {
+      setClinicalNote("Post-consultation follow-up lipid profile and cardiac markers from today's evaluation. Requesting patient consent to link with electronic health record.");
+    }
+    showToast("📎 Attached demo clinical report 'Dr_Sterling_Cardio_Lipid_Profile.pdf'!");
   };
 
   const handleSubmitRequest = async () => {
@@ -182,7 +231,7 @@ export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
       requestedAtIso: now.toISOString(),
     };
 
-    const result = await submitDoctorReportRequest(requestPayload);
+    const result = await submitDoctorReportRequest(requestPayload, selectedFile ?? undefined);
 
     if (result.success) {
       const newReq: DoctorReportRequest = {
@@ -304,11 +353,24 @@ export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
             <Button
               onClick={handleSearch}
               disabled={searching}
-              className="bg-[#0A6640] hover:bg-[#085233] text-white font-semibold h-10 px-5 rounded-xl"
+              className="bg-[#0A6640] hover:bg-[#085233] text-white font-semibold h-10 px-5 rounded-xl cursor-pointer"
             >
               {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
               <span className="ml-2">{searching ? "Searching…" : "Search"}</span>
             </Button>
+          </div>
+
+          {/* Quick Select Patient Chips */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-xs text-slate-500 font-medium">Quick Select Patient:</span>
+            <button
+              type="button"
+              onClick={handleSelectRishith}
+              className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-full text-xs font-semibold text-emerald-800 transition-colors shadow-2xs cursor-pointer"
+            >
+              <User className="w-3.5 h-3.5 text-emerald-600" />
+              Rishith S Gowda · 91-5366-3824-6028
+            </button>
           </div>
 
           {searchError && (
@@ -416,6 +478,19 @@ export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
               </>
             )}
           </label>
+
+          {/* Quick Demo Attachment Helper */}
+          <div className="flex items-center justify-between text-xs pt-1">
+            <span className="text-[#5C7367]">Need a test document for judging or testing?</span>
+            <button
+              type="button"
+              onClick={handleAttachDemoFile}
+              className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#E6F4EA] hover:bg-[#D4EDDA] border border-[#A8D5B5] rounded-lg font-bold text-[#0A6640] transition-colors cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Attach Demo Lab Report (.pdf)
+            </button>
+          </div>
 
           {/* Metadata fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

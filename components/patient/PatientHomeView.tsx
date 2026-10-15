@@ -18,13 +18,19 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { getSavedPatientReports } from "@/lib/patientPersonalReports";
 
 interface PatientHomeViewProps {
   onNavigateTab: (tab: "health_profile" | "upload_verify" | "trends_insights" | "ask_ai" | "sharing_export" | "appointments") => void;
 }
 
 export const PatientHomeView: React.FC<PatientHomeViewProps> = ({ onNavigateTab }) => {
-  const { patient, uploadedReports, notifications } = useGlobalState();
+  const { patient, uploadedReports, notifications, setActiveClinicalDocId } = useGlobalState();
+  const [reports, setReports] = React.useState(getSavedPatientReports());
+
+  React.useEffect(() => {
+    setReports(getSavedPatientReports());
+  }, [uploadedReports]);
 
   return (
     <div className="space-y-6 font-['IBM_Plex_Sans',sans-serif] text-[#0B2B20] animate-in fade-in duration-300">
@@ -52,7 +58,7 @@ export const PatientHomeView: React.FC<PatientHomeViewProps> = ({ onNavigateTab 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[#CFE8DB] rounded-2xl p-4 shadow-xs">
           <div className="text-xs font-bold uppercase tracking-wider text-[#047857] mb-1">Reports</div>
-          <div className="text-2xl font-extrabold text-[#0B2B20]">{uploadedReports.length + 2}</div>
+          <div className="text-2xl font-extrabold text-[#0B2B20]">{reports.length}</div>
           <div className="text-[11px] text-[#4B6358] mt-1 flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3 text-[#059669]" /> Verified in EHR
           </div>
@@ -138,33 +144,51 @@ export const PatientHomeView: React.FC<PatientHomeViewProps> = ({ onNavigateTab 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E3F0E9]">
-                  <tr>
-                    <td className="py-2.5 font-semibold text-[#0B2B20]">Sunrise_Haven_CMP_Dec2024.pdf</td>
-                    <td className="py-2.5 text-[#4B6358]">27 Dec</td>
-                    <td className="py-2.5 text-right">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D1FAE5] text-[#047857] font-semibold">
-                        Completed
-                      </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 font-semibold text-[#0B2B20]">Metropolis_Electrolytes_Panel.pdf</td>
-                    <td className="py-2.5 text-[#4B6358]">14 Aug</td>
-                    <td className="py-2.5 text-right">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FFF1D6] text-[#8A5A00] font-semibold">
-                        Needs review
-                      </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 font-semibold text-[#0B2B20]">Thyroid_TSH_Reflex_Panel.pdf</td>
-                    <td className="py-2.5 text-[#4B6358]">02 Sep</td>
-                    <td className="py-2.5 text-right">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D1FAE5] text-[#047857] font-semibold">
-                        Completed
-                      </span>
-                    </td>
-                  </tr>
+                  {reports.map((rep) => {
+                    const isUserUploaded = rep.id.startsWith("doc-user-");
+                    const isAttention =
+                      rep.triage?.severity === "requires_attention" ||
+                      rep.triage?.severity === "critical_assistance";
+
+                    return (
+                      <tr
+                        key={rep.id}
+                        onClick={() => {
+                          setActiveClinicalDocId(rep.id);
+                          onNavigateTab("upload_verify");
+                        }}
+                        className="cursor-pointer hover:bg-[#F2FAF6] transition-colors"
+                      >
+                        <td className="py-2.5 font-semibold text-[#0B2B20]">
+                          <div className="flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                            <span className="truncate max-w-[160px] sm:max-w-[220px]" title={rep.pdfFileName}>
+                              {rep.pdfFileName}
+                            </span>
+                            {isUserUploaded && (
+                              <span className="text-[9px] px-1.5 py-0 rounded bg-[#D1FAE5] text-[#047857] font-bold shrink-0">
+                                Uploaded
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 text-[#4B6358] whitespace-nowrap">
+                          {rep.dischargeDate || rep.admissionDate || "Today"}
+                        </td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                              isAttention
+                                ? "bg-[#FFF1D6] text-[#8A5A00]"
+                                : "bg-[#D1FAE5] text-[#047857]"
+                            }`}
+                          >
+                            {isAttention ? "Needs review" : "Completed"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

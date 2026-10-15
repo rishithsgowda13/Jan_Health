@@ -19,6 +19,7 @@ import {
   saveReportToSupabase,
   syncPatientToSupabase,
 } from "@/lib/supabaseService";
+import { queryPatientNotebookLm } from "@/lib/notebookLmMedicalEngine";
 
 export type UserRole = "patient" | "doctor" | "hospital";
 export type ViewMode = "responsive" | "flutter-mobile";
@@ -123,7 +124,7 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [hospital, setHospital] = useState(initialHospital);
   const [exportRequested, setExportRequested] = useState(false);
   const [deletionRequested, setDeletionRequested] = useState(false);
-  const [activeClinicalDocId, setActiveClinicalDocId] = useState<string>("dundamma_dka");
+  const [activeClinicalDocId, setActiveClinicalDocId] = useState<string>("rishith_cmp_2024");
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isSupabaseLive, setIsSupabaseLive] = useState<boolean>(false);
@@ -241,16 +242,16 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
     {
       id: "c-1",
       sender: "ai",
-      text: "Hello Arjun! I am your JAN Health AI Companion. I have analyzed your recent Comprehensive Metabolic Panel and historical lab tests. How can I help you understand your biomarkers, prepare questions for Dr. Sterling, or review trends?",
-      timestamp: "8:25 AM",
+      text: "Hello Rishith! I am your JAN Health NotebookLM Medical Companion. My intelligence is strictly grounded in your verified medical records, diagnostic lab panels, and vitals telemetry. How can I help you understand your reports or review doctor consultations today?",
+      timestamp: "Just now",
       evidenceLinks: [
-        { title: "National Kidney Foundation (NKF) - eGFR & Creatinine", url: "https://www.kidney.org" },
-        { title: "MedlinePlus - Basic Metabolic Panel (BMP)", url: "https://medlineplus.gov" },
+        { title: "[Source 1] Sunrise Haven CMP Dec 2024", url: "#" },
+        { title: "[Source 2] Metropolis Lipid Panel Sep 2023", url: "#" },
       ],
       suggestedFollowUps: [
         "Why is my potassium flagged at 5.7 mmol/L?",
-        "What questions should I ask Dr. Sterling about creatinine?",
-        "Compare my cholesterol over the last 3 years.",
+        "What are my cholesterol and HDL numbers?",
+        "What reports are indexed for me?",
       ],
       isClinicalDisclaimer: true,
     },
@@ -401,58 +402,24 @@ export const GlobalStateProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
     setChatMessages((prev) => [...prev, userMsg]);
 
-    // Grounded AI medical knowledge responses based on authorized records
+    // Grounded NotebookLM AI clinical engine evaluation
     setTimeout(() => {
-      let replyText = "";
-      let links = [
-        { title: "National Institutes of Health (NIH) - Clinical Biomarkers", url: "https://nih.gov" },
-        { title: "Mayo Clinic Patient Care - Metabolic Testing", url: "https://mayoclinic.org" },
-      ];
-      let followUps: string[] = [];
-
-      const q = query.toLowerCase();
-      if (q.includes("potassium") || q.includes("5.7")) {
-        replyText =
-          "Your potassium was measured at 5.7 mmol/L (standard reference range: 3.4 - 5.1 mmol/L). In isolation, an elevated potassium can be caused by minor sample hemolyzation during blood draw, high dietary intake, or medications like your prescribed Telmisartan (which can reduce potassium excretion by the kidneys). Importantly, a single reading is not a diagnosis. Be sure to ask Dr. Sterling if a repeat draw or minor dietary adjustment is recommended.";
-        followUps = [
-          "What foods have high potassium?",
-          "How does Telmisartan affect my kidneys?",
-          "Are there any symptoms I should watch for?",
-        ];
-      } else if (q.includes("creatinine") || q.includes("kidney") || q.includes("1.6")) {
-        replyText =
-          "Creatinine is a waste product from routine muscle breakdown that healthy kidneys filter out. Your level is 1.60 mg/dL (lab reference range: 0.50 - 1.20 mg/dL). While this represents a progressive increase since 2020 (when it was 0.95 mg/dL), creatinine can temporarily rise due to dehydration, intense resistance training, or blood pressure changes. It is best discussed with Dr. Sterling alongside an estimated GFR calculation.";
-        followUps = [
-          "Should I drink more water before my next lab?",
-          "What is the difference between BUN and Creatinine?",
-        ];
-      } else if (q.includes("cholesterol") || q.includes("lipid") || q.includes("hdl")) {
-        replyText =
-          "Your Total Cholesterol is 178 mg/dL (< 200 is optimal) and your HDL ('good cholesterol') has risen from 44 mg/dL in 2020 to 52 mg/dL today. This positive multi-year trajectory reflects good cardioprotective vascular support from your walking routine.";
-        followUps = [
-          "What is my LDL calculated level?",
-          "Do I need any heart medications?",
-        ];
-      } else {
-        replyText =
-          "Based on your verified medical records, your vital signs (BP: 116/66 mmHg, HR: 72 bpm, SpO2: 98%) are well-controlled. Your Comprehensive Metabolic Panel shows stable liver enzymes (AST: 27 U/L, ALT: 23 U/L) and normal electrolytes, with only Potassium (5.7 mmol/L) and Creatinine (1.6 mg/dL) flagged for clinical discussion. Remember that laboratory results must always be interpreted in the context of your complete physical examination.";
-        followUps = [
-          "Generate a pre-appointment summary for my visit.",
-          "List my current documented allergies.",
-        ];
-      }
+      const notebookRes = queryPatientNotebookLm(query, patient, "en");
 
       const aiReply: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
         sender: "ai",
-        text: replyText,
+        text: notebookRes.answer,
         timestamp: "Just now",
-        evidenceLinks: links,
-        suggestedFollowUps: followUps,
+        evidenceLinks: notebookRes.citedSources.map((s) => ({
+          title: `[Source ${s.index}] ${s.title}`,
+          url: "#",
+        })),
+        suggestedFollowUps: notebookRes.followUps,
         isClinicalDisclaimer: true,
       };
       setChatMessages((prev) => [...prev, aiReply]);
-    }, 600);
+    }, 400);
   };
 
   const requestDataExport = () => {

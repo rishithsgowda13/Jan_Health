@@ -69,6 +69,17 @@ export const PatientReportRequests: React.FC<PatientReportRequestsProps> = ({
 
   useEffect(() => {
     loadRequests();
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "jan_health_doctor_report_requests") {
+        loadRequests();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    const interval = setInterval(loadRequests, 4000);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      clearInterval(interval);
+    };
   }, [loadRequests]);
 
   const handleApprove = async (req: DoctorReportRequest) => {
@@ -298,12 +309,15 @@ export const PatientReportRequests: React.FC<PatientReportRequestsProps> = ({
                           · {req.doctorSpecialty}
                         </span>
                       </p>
-                      <p className="text-xs text-[#142B21] font-semibold flex items-center gap-1.5">
+                      <p className="text-xs text-[#0A6640] font-bold flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5 text-[#0A6640]" />
                         {req.reportFileName}
                       </p>
-                      <p className="text-[11px] text-[#5C7367]">
-                        {req.reportCategory} · {req.reportDate} · Requested {req.requestedAt}
+                      <p className="text-[11px] text-[#2C4D3B] font-medium">
+                        Uploaded for: <strong>{req.patientName || "Rishith S Gowda"}</strong> (ABHA: <span className="font-mono">{req.patientAbhaId || "91-5366-3824-6028"}</span>)
+                      </p>
+                      <p className="text-[10px] text-[#5C7367]">
+                        Category: {req.reportCategory} · Date: {req.reportDate} · Sent: {req.requestedAt}
                       </p>
                     </div>
                   </div>
@@ -328,10 +342,22 @@ export const PatientReportRequests: React.FC<PatientReportRequestsProps> = ({
                 {/* Expanded detail */}
                 {isExpanded && (
                   <div className="px-4 pb-4 space-y-4 border-t border-[#F2F7F4]">
+                    {/* Upload explanation banner */}
+                    <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Doctor Upload Authorization Request</span>
+                      </div>
+                      <p>
+                        <strong>{req.doctorName}</strong> ({req.doctorSpecialty}) has uploaded this diagnostic report (<strong>{req.reportFileName}</strong>) in your name for <strong>{req.patientName || "Rishith S Gowda"}</strong>.
+                        Under ABDM data privacy guidelines, this report requires your explicit approval before it is merged into your longitudinal electronic health record.
+                      </p>
+                    </div>
+
                     {/* Clinical note */}
                     <div className="bg-[#F7FAF8] rounded-xl p-3 border border-[#E6EBE8] space-y-1">
                       <p className="text-[10px] font-bold text-[#5C7367] uppercase tracking-wider">
-                        Doctor's Clinical Note
+                        Doctor's Clinical Note & Findings
                       </p>
                       <p className="text-xs text-[#142B21] leading-relaxed">
                         {req.clinicalNote || "No clinical note provided."}
