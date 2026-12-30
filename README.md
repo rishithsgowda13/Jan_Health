@@ -16,7 +16,7 @@ A multi-role digital health workspace unifying patient lab reports, clinical tri
 
 ---
 
-## 🧩 Problem & Solution
+##  Problem & Solution
 
 **The Problem:** Patient medical histories are scattered across paper lab printouts, PDF discharge summaries, and disconnected clinic portals. Patients struggle to interpret flagged biomarkers or spot multi-year trends, while doctors lose valuable consultation time piecing together fragmented records.
 
@@ -24,7 +24,7 @@ A multi-role digital health workspace unifying patient lab reports, clinical tri
 
 ---
 
-## ✨ Key Features
+##  Key Features
 
 ### Live Integrations
 - **AI Report Triage (`ai_agent.py` + `/api/ai/agent`):** Classifies report text into `[NORMAL]`, `[WARNING]`, or `[CRITICAL]` using Google `gemini-2.5-flash`, returning plain-language explanations, flagged findings, and urgency guidance (with automatic fallback to a local rule-based parser in `lib/patientAiEngine.ts` if the API/key is unavailable).
@@ -42,7 +42,7 @@ A multi-role digital health workspace unifying patient lab reports, clinical tri
 
 ---
 
-## 🏗️ System Architecture
+##  System Architecture
 
 ```mermaid
 flowchart LR
@@ -58,7 +58,7 @@ flowchart LR
 
 ---
 
-## 📁 Project Structure
+##  Project Structure
 
 ```text
 Jan-Health/
@@ -93,7 +93,7 @@ Jan-Health/
 
 ---
 
-## 🚀 Getting Started (Local Setup)
+##  Getting Started (Local Setup)
 
 ### Prerequisites
 - **Node.js** 18+ and **npm**
@@ -149,6 +149,4 @@ Open [http://localhost:3000](http://localhost:3000) and use the quick-demo butto
 
 ---
 
-## 📸 Screenshots & Demo
 
-<!-- TODO: Add screenshots or 5-second demo GIF in ./assets/ -->
