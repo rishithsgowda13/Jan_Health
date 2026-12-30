@@ -351,7 +351,7 @@ export const DoctorReportUploader: React.FC<DoctorReportUploaderProps> = ({
               className="flex-1 bg-[#F7FAF8] border border-[#D9E5DE] rounded-xl px-4 py-2.5 text-sm text-[#142B21] placeholder-[#9AADA5] focus:outline-none focus:ring-2 focus:ring-[#0A6640]/30 font-mono"
             />
             <Button
-              onClick={handleSearch}
+              onClick={() => handleSearch()}
               disabled={searching}
               className="bg-[#0A6640] hover:bg-[#085233] text-white font-semibold h-10 px-5 rounded-xl cursor-pointer"
             >
