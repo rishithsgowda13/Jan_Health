@@ -88,53 +88,56 @@ export const PatientUploadVerify: React.FC<{ onGoToTrends?: () => void }> = ({ o
       setReportsList(updatedList);
       setActiveClinicalDocId(newDoc.id);
 
-      // 3. Register in global state context
-      addUploadedReport({
+      const mapFileType = (f: File): "pdf" | "jpg" | "png" => {
+        const mime = f.type.toLowerCase();
+        if (mime === "image/jpeg" || mime === "image/jpg") return "jpg";
+        if (mime === "image/png") return "png";
+        if (mime === "application/pdf") return "pdf";
+        const ext = f.name.split(".").pop()?.toLowerCase();
+        if (ext === "jpg" || ext === "jpeg") return "jpg";
+        if (ext === "png") return "png";
+        return "pdf";
+      };
+
+      const mapReportCategory = (
+        specialty: string
+      ): "Biochemistry" | "Hematology" | "Pathology" | "Endocrinology" => {
+        const s = specialty.toLowerCase();
+        if (s.includes("hematol")) return "Hematology";
+        if (s.includes("pathol")) return "Pathology";
+        if (s.includes("endocrin") || s.includes("diabet")) return "Endocrinology";
+        return "Biochemistry";
+      };
+
+      const reportPayload = {
         id: newDoc.id,
         fileName: file.name,
-        fileType: file.type || "pdf",
+        fileType: mapFileType(file),
         uploadDate: "Today",
         reportDate: "Today",
         labName: newDoc.hospitalName,
-        category: newDoc.specialty,
-        status: "verified",
+        category: mapReportCategory(newDoc.specialty),
+        status: "Processed" as const,
         isDuplicate: false,
         rawExtractedData: newDoc.investigations.map((i) => ({
           testName: i.name,
           originalPrintedValue: `${i.result} ${i.unit}`,
           confirmedValue: `${i.result} ${i.unit}`,
+          unit: i.unit || "",
           isFlaggedUnclear: false,
           confidenceScore: 0.98,
           referenceRange: i.referenceRange,
         })),
         aiSummary: newDoc.triage.plainLanguageOverview,
-      });
+        suggestedDoctorQuestions: [],
+      };
+
+      // 3. Register in global state context
+      addUploadedReport(reportPayload);
 
       // 4. Store in Supabase Storage & Database
       uploadPatientReportFileToStorage(file, "91-5366-3824-6028").catch(() => {});
-      saveReportToSupabase(
-        {
-          id: newDoc.id,
-          fileName: file.name,
-          fileType: file.type || "pdf",
-          uploadDate: "Today",
-          reportDate: "Today",
-          labName: newDoc.hospitalName,
-          category: newDoc.specialty,
-          status: "verified",
-          isDuplicate: false,
-          rawExtractedData: newDoc.investigations.map((i) => ({
-            testName: i.name,
-            originalPrintedValue: `${i.result} ${i.unit}`,
-            confirmedValue: `${i.result} ${i.unit}`,
-            isFlaggedUnclear: false,
-            confidenceScore: 0.98,
-            referenceRange: i.referenceRange,
-          })),
-          aiSummary: newDoc.triage.plainLanguageOverview,
-        },
-        "pat-101"
-      ).catch((err) => console.warn("Supabase report insert:", err));
+      saveReportToSupabase(reportPayload, "pat-101").catch((err) => console.warn("Supabase report insert:", err));
 
       showNotice(`✅ ${file.name} uploaded and stored in Supabase! Extracted ${newDoc.investigations.length} parameters.`);
     } catch (e: any) {

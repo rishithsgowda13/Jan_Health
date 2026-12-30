@@ -312,6 +312,13 @@ export async function respondToReportRequest(
     const local = getLocalRequests();
     const req = local.find((r) => r.id === requestId);
     if (req) {
+      const allowedCategories = ["Biochemistry", "Hematology", "Pathology", "Endocrinology"] as const;
+      const mappedCategory: UploadedReportItem["category"] = allowedCategories.includes(
+        req.reportCategory as UploadedReportItem["category"]
+      )
+        ? (req.reportCategory as UploadedReportItem["category"])
+        : "Biochemistry";
+
       const newReport: UploadedReportItem = {
         id: `rep-${Date.now()}`,
         fileName: req.reportFileName,
@@ -319,12 +326,21 @@ export async function respondToReportRequest(
         uploadDate: "Today",
         reportDate: req.reportDate || "Today",
         labName: `${req.doctorName} (Doctor Upload)`,
-        category: req.reportCategory,
-        status: "verified",
+        category: mappedCategory,
+        status: "Processed",
         isDuplicate: false,
-        rawExtractedData: `Physician Upload Note: ${req.clinicalNote}\nUploaded by: ${req.doctorName} (${req.doctorSpecialty})\nDate: ${req.reportDate}`,
+        rawExtractedData: [
+          {
+            testName: "Physician Upload Note",
+            originalPrintedValue: req.clinicalNote,
+            confirmedValue: req.clinicalNote,
+            unit: "",
+            referenceRange: "N/A",
+            isFlaggedUnclear: false,
+          },
+        ],
         aiSummary: `Uploaded by ${req.doctorName}. Clinical Note: "${req.clinicalNote}". Verified and added to patient's electronic health record with consent.`,
-        suggestedQuestions: [
+        suggestedDoctorQuestions: [
           `What do the results in ${req.reportFileName} mean for my condition?`,
           `Are any follow-up blood tests required?`,
           `Should I continue my current medications as prescribed by ${req.doctorName}?`

@@ -59,6 +59,27 @@ export const PatientProfileAndHistory: React.FC = () => {
     setReports(getSavedPatientReports());
   }, [uploadedReports]);
 
+  const mapFileType = (file: File): "pdf" | "jpg" | "png" => {
+    const mime = file.type.toLowerCase();
+    if (mime === "image/jpeg" || mime === "image/jpg") return "jpg";
+    if (mime === "image/png") return "png";
+    if (mime === "application/pdf") return "pdf";
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    if (ext === "jpg" || ext === "jpeg") return "jpg";
+    if (ext === "png") return "png";
+    return "pdf";
+  };
+
+  const mapReportCategory = (
+    specialty: string
+  ): "Biochemistry" | "Hematology" | "Pathology" | "Endocrinology" => {
+    const s = specialty.toLowerCase();
+    if (s.includes("hematol")) return "Hematology";
+    if (s.includes("pathol")) return "Pathology";
+    if (s.includes("endocrin") || s.includes("diabet")) return "Endocrinology";
+    return "Biochemistry";
+  };
+
   const handleProfileFileUpload = async (file: File) => {
     setUploadNotice(`Uploading ${file.name} to Rishith S Gowda's profile...`);
     const newDoc = createClinicalDocFromFile(file);
@@ -66,51 +87,33 @@ export const PatientProfileAndHistory: React.FC = () => {
     setReports(updated);
     setActiveClinicalDocId(newDoc.id);
 
-    addUploadedReport({
+    const reportPayload = {
       id: newDoc.id,
       fileName: file.name,
-      fileType: file.type || "pdf",
+      fileType: mapFileType(file),
       uploadDate: "Today",
       reportDate: "Today",
       labName: newDoc.hospitalName,
-      category: newDoc.specialty,
-      status: "verified",
+      category: mapReportCategory(newDoc.specialty),
+      status: "Processed" as const,
       isDuplicate: false,
       rawExtractedData: newDoc.investigations.map((i) => ({
         testName: i.name,
         originalPrintedValue: `${i.result} ${i.unit}`,
         confirmedValue: `${i.result} ${i.unit}`,
+        unit: i.unit || "",
         isFlaggedUnclear: false,
         confidenceScore: 0.98,
         referenceRange: i.referenceRange,
       })),
       aiSummary: newDoc.triage.plainLanguageOverview,
-    });
+      suggestedDoctorQuestions: [],
+    };
+
+    addUploadedReport(reportPayload);
 
     uploadPatientReportFileToStorage(file, "91-5366-3824-6028").catch(() => {});
-    saveReportToSupabase(
-      {
-        id: newDoc.id,
-        fileName: file.name,
-        fileType: file.type || "pdf",
-        uploadDate: "Today",
-        reportDate: "Today",
-        labName: newDoc.hospitalName,
-        category: newDoc.specialty,
-        status: "verified",
-        isDuplicate: false,
-        rawExtractedData: newDoc.investigations.map((i) => ({
-          testName: i.name,
-          originalPrintedValue: `${i.result} ${i.unit}`,
-          confirmedValue: `${i.result} ${i.unit}`,
-          isFlaggedUnclear: false,
-          confidenceScore: 0.98,
-          referenceRange: i.referenceRange,
-        })),
-        aiSummary: newDoc.triage.plainLanguageOverview,
-      },
-      "pat-101"
-    ).catch(() => {});
+    saveReportToSupabase(reportPayload, "pat-101").catch(() => {});
 
     setUploadNotice(`✅ ${file.name} uploaded and saved to Supabase! Extracted ${newDoc.investigations.length} parameters.`);
     setTimeout(() => setUploadNotice(null), 4000);

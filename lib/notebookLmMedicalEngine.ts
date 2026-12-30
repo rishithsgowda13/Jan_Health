@@ -113,7 +113,7 @@ export function getPatientIndexedSources(patient?: Patient): GroundedSource[] {
   // 4. Active Prescriptions & Documented Allergies
   if (pat.prescriptions && pat.prescriptions.length > 0) {
     const rxList = pat.prescriptions
-      .map((p) => `${p.medicine} (${p.dosage}, ${p.frequency})`)
+      .flatMap((p) => (p.medicines || []).map((m) => `${m.name} (${m.dosage}, ${m.frequency})`))
       .join(", ");
     sources.push({
       index: idx++,
@@ -122,8 +122,8 @@ export function getPatientIndexedSources(patient?: Patient): GroundedSource[] {
       type: "prescriptions",
       date: "Active Record",
       hospitalOrDoctor: "Dr. Evelyn Sterling, MD",
-      excerpt: `Active Medications: ${rxList}. Documented Allergies: ${pat.allergies.join(", ")}. Primary Diagnoses: ${pat.conditions.join(", ")}.`,
-      biomarkers: pat.prescriptions.map((p) => p.medicine),
+      excerpt: `Active Medications: ${rxList}. Documented Allergies: ${pat.allergies.join(", ")}. Primary Diagnoses: ${(pat.chronicConditions || []).join(", ")}.`,
+      biomarkers: pat.prescriptions.flatMap((p) => (p.medicines || []).map((m) => m.name)),
     });
   }
 
