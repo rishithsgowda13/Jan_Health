@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🏥 Jan Health
+# Jan Health
 
 **One patient. One connected health record.**
 
-A multi-role digital health workspace unifying patient lab reports, clinical triage, longitudinal biomarker trends, and doctor-ready consultation summaries. Built with Next.js, TypeScript, Python (`gemini-2.5-flash`), and Supabase.
+A multi-role digital health workspace for patient lab reports, clinical triage, biomarker trends, and doctor consultation summaries. Built with Next.js, TypeScript, Python (`gemini-2.5-flash`), and Supabase.
 
 ![Next.js](https://img.shields.io/badge/Next.js-15.1.7-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.3-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -14,35 +14,29 @@ A multi-role digital health workspace unifying patient lab reports, clinical tri
 
 </div>
 
----
+## Problem & Solution
 
-##  Problem & Solution
+**The Problem:** Patient medical records are often split across paper lab printouts, PDF discharge summaries, and separate clinic portals. Patients have difficulty interpreting flagged biomarkers or tracking multi-year changes, and doctors spend extra consultation time piecing together scattered history.
 
-**The Problem:** Patient medical histories are scattered across paper lab printouts, PDF discharge summaries, and disconnected clinic portals. Patients struggle to interpret flagged biomarkers or spot multi-year trends, while doctors lose valuable consultation time piecing together fragmented records.
+**The Solution:** Jan Health stores lab reports, vitals, prescriptions, and clinical timelines in one ABHA-linked workspace. Uploaded reports are structured into editable biomarker tables, triaged by the Python clinical agent (`gemini-2.5-flash` with a local rule-based fallback), synced to Supabase, and formatted into plain-language patient notes and doctor consultation summaries.
 
-**The Solution:** Jan Health consolidates lab reports, vitals, prescriptions, and clinical timelines into a single ABHA-linked workspace. Uploaded reports are structured into editable biomarker tables, triaged by an AI clinical agent (`gemini-2.5-flash` with a local rule-based fallback), synced to Supabase, and synthesized into plain-language patient explanations and concise doctor consultation summaries.
-
----
-
-##  Key Features
+## Key Features
 
 ### Live Integrations
-- **AI Report Triage (`ai_agent.py` + `/api/ai/agent`):** Classifies report text into `[NORMAL]`, `[WARNING]`, or `[CRITICAL]` using Google `gemini-2.5-flash`, returning plain-language explanations, flagged findings, and urgency guidance (with automatic fallback to a local rule-based parser in `lib/patientAiEngine.ts` if the API/key is unavailable).
+- **AI Report Triage (`ai_agent.py` + `/api/ai/agent`):** Classifies report text into `[NORMAL]`, `[WARNING]`, or `[CRITICAL]` using Google `gemini-2.5-flash`, returning plain-language explanations, flagged findings, and urgency guidance (with automatic fallback to a local rule-based parser in `lib/patientAiEngine.ts` if the API or key is unavailable).
 - **AI Health Trend Forecasting:** Analyzes historical biomarker points across 3, 6, and 12 months via `gemini-2.5-flash` to project upcoming trends with an AI estimation disclaimer.
 - **Doctor ABHA History Summarizer:** Synthesizes patient medical records by ABHA ID and target condition into a Condition Timeline, Past Treatments & Responses, and Recent Lab Highlights.
 - **Supabase PostgreSQL & Storage Sync:** Persists patients, vitals, biomarkers, uploaded reports, prescriptions, and OPD queues via `supabase/schema.sql` and `lib/supabaseService.ts`, with in-app credential configuration (`SupabaseConfigModal.tsx`) and a bulk dataset upload script (`npm run upload:datasets`).
 
 ### Multi-Role Workspace & Simulated / Rule-Based Modules
-- **Patient Portal (`components/patient/`):** Interactive biomarker panels, longitudinal charts, appointment prep, report upload & inline value verification, and multilingual voice/text Q&A (`en`, `hi`, `kn`, `ta`, `te`, `bn` via Web Speech API).
+- **Patient Portal (`components/patient/`):** Biomarker panels, longitudinal charts, appointment prep, report upload and inline value verification, and multilingual voice/text Q&A (`en`, `hi`, `kn`, `ta`, `te`, `bn` via Web Speech API).
   - *Note:* Document upload parsing (`createClinicalDocFromFile`) uses a client-side clinical catalog and filename matching rather than a live OCR engine; users can edit extracted values before running live Gemini triage.
   - *Note:* Record-grounded Q&A (`lib/notebookLmMedicalEngine.ts`) uses rule-based keyword indexing over patient records with source citations.
-- **Doctor & Hospital Portals (`components/doctor/`, `components/hospital/`):** OPD review queue, clinical reasoning view, consultation notes, hospital bed/triage operations, and a Model Training Studio UI—seeded with `mockDatabase.ts` and `doctorMockData.ts` when Supabase is not connected.
+- **Doctor & Hospital Portals (`components/doctor/`, `components/hospital/`):** OPD review queue, clinical reasoning view, consultation notes, hospital bed/triage operations, and a Model Training Studio UI, seeded with `mockDatabase.ts` and `doctorMockData.ts` when Supabase is not connected.
 - **Role-Based Demo Authentication (`components/auth/AuthPage.tsx`):** Quick-demo login for Patient (`1` / `1`), Doctor (`2` / `2`), and Hospital Admin (`3` / `3`) managed in `GlobalStateContext.tsx` (simulated auth, not wired to live Supabase Auth).
 - **Offline Multi-Task Model Training Pipeline (`training/`):** Python scripts (`dataset_builder.py`, `train_multitask_model.py`, `evaluate_benchmark.py`) for LOINC-standardized JSONL dataset generation and LoRA/QLoRA fine-tuning (e.g., `BioMistral-7B`).
 
----
-
-##  System Architecture
+## System Architecture
 
 ```mermaid
 flowchart LR
@@ -56,9 +50,7 @@ flowchart LR
     SUPA -->|"Hydrate Records"| U
 ```
 
----
-
-##  Project Structure
+## Project Structure
 
 ```text
 Jan-Health/
@@ -91,13 +83,11 @@ Jan-Health/
 └── package.json
 ```
 
----
-
-##  Getting Started (Local Setup)
+## Getting Started (Local Setup)
 
 ### Prerequisites
 - **Node.js** 18+ and **npm**
-- **Python** 3.10+ (required for `/api/ai/agent` → `ai_agent.py`)
+- **Python** 3.10+ (required for `/api/ai/agent` -> `ai_agent.py`)
 - A **Supabase** project (optional; app runs with local mock data if unconfigured)
 - A **Google Gemini API key** (`GEMINI_API_KEY`) for live AI triage, trends, and doctor summaries
 
@@ -141,12 +131,8 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) and use the quick-demo buttons on the login screen (`Patient`, `Doctor`, or `Hospital Operations`).
 
 ### Available npm Scripts
-- `npm run dev` — Start Next.js development server
-- `npm run build` — Build production bundle
-- `npm run start` — Start production server
-- `npm run lint` — Run Next.js ESLint checks
-- `npm run upload:datasets` — Upload sample PDFs & JSONL splits to Supabase Storage
-
----
-
-
+- `npm run dev`: Start Next.js development server
+- `npm run build`: Build production bundle
+- `npm run start`: Start production server
+- `npm run lint`: Run Next.js ESLint checks
+- `npm run upload:datasets`: Upload sample PDFs and JSONL splits to Supabase Storage
